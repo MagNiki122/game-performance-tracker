@@ -28,3 +28,13 @@ def wait_for_game(known_games):
         time.sleep(3)
         game_name = find_running_game(known_games)
     return game_name
+
+def find_pid_from_game(known_game):
+    for proc in psutil.process_iter(['pid', 'name']):
+        proc_pid = proc.info['pid']
+        proc_name = str.lower(proc.info['name'])
+
+        if proc_name in known_game:
+            return proc_pid
+
+    return None    

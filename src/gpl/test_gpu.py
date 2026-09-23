@@ -1,48 +1,80 @@
+import time
+import wmi
 import subprocess
-
-def monitor_gpu_fast():
-    # 'typeperf' natively polls Windows counters. 
-    # '-si 1' tells it to push updates exactly every 1 second.
-    cmd = ['typeperf', r'\GPU Engine(*)\Utilization Percentage', '-si', '1']
+from detection import find_pid_from_game, KNOWN_GAMES
+def track_amd_gpu():
+    print("Connecting to Windows Performance Counters...")
+    # Initialize the WMI interface
+    w = wmi.WMI()
+    
+    print("\nTracking AMD GPU (Press Ctrl+C to exit)...")
+    print("-" * 40)
     
     try:
-        # Start the process in the background
-        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        
-        print("Tracking GPU Usage (Press Ctrl+C to stop)...")
-        
-        # Read the output line-by-line as Windows generates it in real-time
-        for line in process.stdout:
-            line = line.strip()
+        while True:
+            # Query Windows for active GPU engine utilization
+            gpu_engines = w.Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine()
             
-            # Skip empty lines, column headers, and system messages
-            if not line or line.startswith('"(PDH-CSV') or line.startswith('The command'):
-                continue
+            # Filter and grab the maximum load from active 3D rendering engines
+            gpu_usage = 0
+            for engine in gpu_engines:
+                if "engtype_3D" in engine.Name:
+                    gpu_usage = max(gpu_usage, int(engine.UtilizationPercentage))
             
-            # The output is comma-separated. The first item is the timestamp, the rest are GPU engines
-            parts = line.split(',')
-            if len(parts) > 1:
-                total_usage = 0.0
-                
-                # Loop through all engine values and sum the active ones
-                for val in parts[1:]:
-                    cleaned_val = val.replace('"', '').strip()
-                    if cleaned_val:
-                        try:
-                            num = float(cleaned_val)
-                            if num > 0:
-                                total_usage += num
-                        except ValueError:
-                            pass
-                
-                # Cap the maximum display at 100% 
-                total_usage = min(100.0, total_usage)
-                print(f"Current GPU Utilization: {total_usage:.2f}%")
-                
+            print(f"GPU Utilization: {gpu_usage}%", end="\r", flush=True)
+            time.sleep(1.0)
+            
     except KeyboardInterrupt:
-        # Kill the background process cleanly when you press Ctrl+C
-        process.terminate()
-        print("\nMonitoring stopped by user.")
+        print("\n\nTracking stopped successfully.")
 
-if __name__ == "__main__":
-    monitor_gpu_fast()
+
+result_new = subprocess.run(
+    ["typeperf", r"\GPU Engine(*)\Utilization Percentage", "-sc", "1"],
+    capture_output=True,
+    text=True
+)
+
+lines = result_new.stdout.splitlines()
+header_length = lines[1].split(",")
+data_length = lines[2].split(",")
+
+#print(len(header_length), len(data_length)) # they match 
+
+def get_gpu_utilization(stdout_text, target_pid):
+    valid_lines = [line for line in stdout_text.splitlines() if line.startswith('"')]
+
+    if len(valid_lines) < 2:
+        return None
+
+    header = valid_lines[0].split(",")
+    data = valid_lines[1].split(",")
+
+    if len(header) != len(data):
+        return None
+
+    utilizations = []
+    pid_marker = f"pid_{target_pid}_"
+
+    for i, col_name in enumerate(header):
+        if pid_marker in col_name and "engtype_3D" in col_name:
+            raw_val = data[i].strip('"')
+            try:
+                utilizations.append(float(raw_val))
+            except ValueError:
+                continue
+
+    if not utilizations:
+        return None
+    print(len(utilizations))
+    return max(utilizations)
+
+target_test_pid = "8852"
+peak_util = get_gpu_utilization(result_new.stdout, target_test_pid)
+#print(f"Peak 3D Utilization for PID {target_test_pid}: {peak_util}%")
+
+
+wmi_conn =  wmi.WMI()
+game_pid = find_pid_from_game(KNOWN_GAMES)
+peak_utilization = get_gpu_utilization(result_new.stdout, game_pid)
+#print(f"Test 3D Utilization for PID {game_pid}: {peak_utilization}%")
+print(get_gpu_utilization(result_new.stdout, 13292))
