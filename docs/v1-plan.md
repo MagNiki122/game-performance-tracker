@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. Only F1 has a spec so far, and the user approved that spec on 2026-12-23.
+**Status:** Draft, waiting for the user's review. F1 is finished on the laptop (commit `27a094f`) and "not tested" on the desktop. The user approved the F2 spec on 2026-12-23.
 
 ## Goal
 
@@ -23,7 +23,7 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 
 F6 and F7 don't depend on each other, so they can be swapped.
 
-The F1 spec is `docs/specs/cpp-project-skeleton.md`. Each later feature gets its own spec when its turn comes.
+The F1 spec is `docs/specs/cpp-project-skeleton.md` and the F2 spec is `docs/specs/game-list.md`. Each later feature gets its own spec when its turn comes.
 
 **AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
 
@@ -46,7 +46,7 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-Only F1's questions, Q1 to Q15, have been answered, so nothing here blocks F1. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q3 and all the F1 and F2 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
@@ -56,10 +56,7 @@ Only F1's questions, Q1 to Q15, have been answered, so nothing here blocks F1. E
 - **V-Q2 (before F8): Is a clean stop (F10) part of V1?** Your goal doesn't mention it; Python handles Ctrl+C (`src/gpl/main.py:42-44`).
   - Yes: stopping early is defined and tested.
   - No: V1 is smaller; what happens to a session in progress is not guaranteed.
-- **V-Q3 (before F2): Can the program use third-party libraries?**
-  - Yes, freely: less code to write; more to install, update and check licenses for.
-  - Only when you approve each one: a decision each time.
-  - No, only C++ and Windows: nothing extra to install; more code to write, for example to read JSON.
+- **V-Q3 (before F2): Can the program use third-party libraries?** Answered by the user: only when the user approves each one. None is approved for F2.
 - **V-Q4 (before F3): How does the tracker run?**
   - You start it in a terminal, as with Python: simple; you have to remember to start it, and a window stays open.
   - In the background, started by you: no window in the way; it needs another way to show the summary and be stopped.
@@ -96,23 +93,22 @@ The user approved the spec, `docs/specs/cpp-project-skeleton.md`, on 2026-12-23.
 
 ### F2: Game list
 
-- **F2-Q1: What format is the list, and where is it?** Python reads `games.json` next to the code (`src/gpl/detection.py:7-11`).
-  - Format: JSON (the current file can be reused; needs a JSON reader) or plain text with one name per line (simple to read and edit; the file must be converted).
-  - Place: next to the program (easy to find; may be read-only in some folders) or in your Windows user data folder (always writable; harder to find).
-- **F2-Q2: Which programs should be on it?** See findings 4 and 5.
-  - The same six entries: matches Python, including sessions for Notepad and Spotify.
-  - Games only: no sessions for other apps; tests need their own list.
-  - A list you provide.
-- **F2-Q3: What happens if the file is missing or invalid?** Python stops with an error trace.
-  - Stop with a clear message: you have to fix it first.
-  - Create or use a default list: it keeps working; you may not notice your list wasn't used.
-- **F2-Q4: What happens if the list is empty, or an entry isn't text?** Python waits forever on an empty list and stops with an error on an entry that isn't text (`src/gpl/detection.py:16`).
-  - Keep that behavior.
-  - Stop with a message in both cases.
-  - Warn and carry on, skipping bad entries: an empty list would still never detect anything.
-- **F2-Q5: Should changes to the list take effect while the tracker is running?** Python reads it once.
-  - No: restart to apply changes.
-  - Yes: no restart; more cases to handle, such as a half-saved file.
+The user approved the spec, `docs/specs/game-list.md`, on 2026-12-23. No questions are open. The spec calls these Q1 to Q14. The user's answers:
+
+- **F2-Q1 Format and place:** plain text, one name per line, next to the program. The user added that the real file is `games.txt` in `cpp/`, tracked in Git; the build copies it next to the `.exe`; and the program finds it using the `.exe`'s own folder, never the folder it was started from.
+- **F2-Q2 Entries:** games only: `marvelrivals.exe`, `marvel-Win64-Shipping.exe` and `marvel.exe`, without Notepad, VS Code and Spotify.
+- **F2-Q3 Missing or invalid file:** stop with a clear message.
+- **F2-Q4 Empty list or bad entries:** stop with a message if the list is empty; warn about bad entries and skip them.
+- **F2-Q5 Changes while the tracker runs:** they don't apply until a restart.
+- **F2-Q6 Other games:** none for now.
+- **F2-Q7 Output after loading:** the number of games, then each name on its own line in file order.
+- **F2-Q8 Reporting problems:** exit code 1 for every stop. Warnings and stop messages go to error output.
+- **F2-Q9 Names that don't end in `.exe`:** bad entries, so warn and skip.
+- **F2-Q10 Blank lines, spaces and duplicates:** tidied up silently. The first of any duplicates is kept.
+- **F2-Q11 Comments:** yes, lines that start with `#`.
+- **F2-Q12 File that isn't UTF-8:** the whole file is invalid, so stop with a clear message.
+- **F2-Q13 Automated tests:** a small set that stays in the project, without a framework, run with one command.
+- **F2-Q14 Paths longer than 260 characters:** out of scope.
 
 ### F3: Game detection
 
