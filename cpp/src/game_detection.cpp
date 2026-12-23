@@ -3,10 +3,19 @@
 #include "text.h"
 #include "windows_handle.h"
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <tlhelp32.h>
 
+#include <chrono>
+#include <functional>
+#include <optional>
 #include <ostream>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace
 {

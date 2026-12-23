@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <ostream>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <thread>

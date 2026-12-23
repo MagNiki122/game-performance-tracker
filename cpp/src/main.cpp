@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <ostream>
 #include <string>
 
 namespace

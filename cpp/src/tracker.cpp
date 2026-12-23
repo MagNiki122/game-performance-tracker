@@ -3,7 +3,10 @@
 #include "game_list.h"
 
 #include <chrono>
+#include <filesystem>
+#include <functional>
 #include <ostream>
+#include <string>
 
 int runTracker(const std::filesystem::path& gameListFile, std::ostream& out, std::ostream& err,
                const std::function<ProgramNames()>& listPrograms)

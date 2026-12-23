@@ -3,10 +3,16 @@
 #include "text.h"
 #include "windows_handle.h"
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <algorithm>
 #include <climits>
 #include <cstddef>
+#include <filesystem>
 #include <format>
+#include <string>
 #include <string_view>
 #include <system_error>
 
