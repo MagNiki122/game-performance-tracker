@@ -1,0 +1,11 @@
+# Game Performance Tracker
+
+We are rewriting this Python tracker in C++ for Windows. The Python code in `src/gpl/` is the reference for how it should behave.
+
+## Rules
+
+- **Build one small feature at a time, from an approved spec.** Specs are in `docs/specs/`. Only I can approve one. If there is no approved spec, don't write the code.
+- **Throwaway experiments are allowed without a spec, but only in `experiments/`.** Never copy experiment code into the app.
+- **After each feature, explain it to me and ask me 3 questions** about how it works. Don't commit until I've answered them and approved the commit.
+- **Never change code after a review without my approval.** Show me the findings and wait for me to say which to fix.
+- **Mark anything that needs the AMD desktop GPU as "not tested" on the laptop.** Simulated data or a different GPU doesn't count as testing it.
