@@ -68,7 +68,7 @@ Each build worked if its output has a line naming the program it made, such as `
 
 The build also copies the game list, `cpp/games.txt`, next to the program. If the list is missing or can't be copied, the build fails with an error naming the file.
 
-After changing the code, run the build command again. If the program is still running, for example paused in a debugger, close it first. Otherwise the build can't replace the file and fails with `LNK1168` or `LNK1104`.
+After changing the code, run the build command again. If the tracker is still running, for example waiting for a game, close it first. Otherwise the build can't replace the file and fails with `LNK1168` or `LNK1104`.
 
 ## 6. Run
 
@@ -77,7 +77,7 @@ After changing the code, run the build command again. If the program is still ru
 .\cpp\build\Release\game-performance-tracker.exe
 ```
 
-Each one prints the games in its list and closes:
+Each one prints the games in its list, then waits for one of them to start:
 
 ```
 Game Performance Tracker
@@ -85,9 +85,20 @@ Games in list: 3
 marvel-Win64-Shipping.exe
 marvelrivals.exe
 marvel.exe
+Waiting For Game...
 ```
 
-Run it from a terminal. If you double-click it, its window may close too quickly to read.
+It checks every 3 seconds. A game that is already running counts too. When it finds one, it says which and closes:
+
+```
+Game Detected: marvel-Win64-Shipping.exe
+```
+
+To stop waiting, press Ctrl+C.
+
+Run it from a terminal. If you double-click it, its window closes too quickly to read what it found.
+
+The tracker doesn't need administrator rights. If it warns that Windows couldn't provide the list of running programs, it keeps trying by itself. If no game is found for a long time after that, restart it.
 
 The program reads `games.txt` from the folder its `.exe` is in. If you move the `.exe`, move `games.txt` with it.
 
@@ -101,6 +112,7 @@ Each build updates only its own copy: building Debug doesn't change the list Rel
 
 Rules for the file:
 
+- Order matters. If several listed games are running at a check, the one highest in the list is chosen. Put the real game above its launcher. If the launcher starts first, it may still be chosen, so leave it out if you can.
 - Put one name on each line, exactly as Task Manager's **Details** tab shows it, such as `marvel.exe`.
 - Lines that start with `#` are notes and are ignored, even with spaces or tabs before the `#`. A `#` later in a line doesn't start a note.
 - Blank lines, spaces and tabs around a name, and repeated names are fine. Names that differ only in upper and lower case count as repeats, and the first is kept.
@@ -127,16 +139,16 @@ After a build, run the command for the version you built.
 Debug:
 
 ```powershell
-.\cpp\build\Debug\game-list-tests.exe
+.\cpp\build\Debug\tracker-tests.exe
 ```
 
 Release:
 
 ```powershell
-.\cpp\build\Release\game-list-tests.exe
+.\cpp\build\Release\tracker-tests.exe
 ```
 
-It lists each test as `PASS` or `FAIL`, then the totals. `$LASTEXITCODE` is 0 only if every test passed. The tests use temporary files, never `cpp/games.txt`.
+It lists each test as `PASS` or `FAIL`, then the totals. `$LASTEXITCODE` is 0 only if every test passed. The tests take about 10 seconds. They use temporary files, never `cpp/games.txt`, and start harmless stand-in programs instead of real games.
 
 ## Start again from a clean build
 
@@ -156,7 +168,7 @@ cmake --build tests/tmp/build --config Debug
 cmake --build tests/tmp/build --config Release
 .\tests\tmp\build\Debug\game-performance-tracker.exe
 .\tests\tmp\build\Release\game-performance-tracker.exe
-.\tests\tmp\build\Debug\game-list-tests.exe
+.\tests\tmp\build\Debug\tracker-tests.exe
 ```
 
 Git ignores `cpp/build` and `tests/tmp`. If you choose another folder inside the project, Git lists the build output as new files.

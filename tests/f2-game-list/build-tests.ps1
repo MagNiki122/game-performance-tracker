@@ -5,7 +5,7 @@ param([ValidateSet('repo', 'clone', 'edge')][string]$Part, [switch]$TitleOnly) #
 $env:MSBUILDDISABLENODEREUSE = '1'
 $logs = "$Tmp\logs"; New-Item -ItemType Directory -Force $logs | Out-Null
 $gen = '-G "Visual Studio 17 2022" -A x64'
-$normal = "Game Performance Tracker`nGames in list: 3`nmarvelrivals.exe`nmarvel-Win64-Shipping.exe`nmarvel.exe"
+$normal = "Game Performance Tracker`nGames in list: 3`nmarvel-Win64-Shipping.exe`nmarvelrivals.exe`nmarvel.exe`n$Wait"
 function RunExe($exe) { $o = (& $exe) -join "`n"; [pscustomobject]@{ Out = $o; Exit = $LASTEXITCODE } }
 function Warnings($log) { @(Select-String -Path $log -Pattern '\bwarning\b').Count }
 function Bits($exe) { $b = [IO.File]::ReadAllBytes($exe); '{0:X4}' -f [BitConverter]::ToUInt16($b, [BitConverter]::ToInt32($b, 0x3C) + 4) }
@@ -24,9 +24,9 @@ function Both($label, $root, $src, $out) {
         Check "$label F1 S10 $cfg full build has no warnings" ($w -eq 0) "$w lines with 'warning'"
         Check "$label F1 S9 $cfg is 64-bit" ((Bits $exe) -eq '8664') (Bits $exe)
         Check "$label S2 $cfg copied list is identical" (Same "$root\$src\games.txt" ((Split-Path $exe) + '\games.txt')) ''
-        $r = RunExe $exe
-        Check "$label S5 $cfg documented run step" ($r.Exit -eq 0 -and $r.Out -ceq $normal) "exit $($r.Exit) [$($r.Out.Replace("`n", '\n'))]"
-        $t = RunExe ((Split-Path $exe) + '\game-list-tests.exe')
+        $r = RunTracker $exe
+        Check "$label S5 $cfg documented run step" ($r.Waiting -and $r.Out -ceq $normal) "exit $($r.Exit) [$($r.Out.Replace("`n", '\n'))]"
+        $t = RunExe ((Split-Path $exe) + '\tracker-tests.exe')
         Check "$label S17 $cfg automated tests" ($t.Exit -eq 0 -and $t.Out -match 'PASS' -and $t.Out -notmatch '(?m)^FAIL') "exit $($t.Exit), $($t.Out.Split("`n")[-1])"
     }
 }
@@ -41,10 +41,10 @@ if ($Part -eq 'repo') {
         $cl = Get-ChildItem "$Tmp\build" -Recurse -Filter 'CL.command*.tlog' | Where-Object { $_.FullName -match "\\$cfg\\" } | ForEach-Object { Get-Content $_.FullName }
         $flags = @($cl | Where-Object { $_ -match '^/c ' -and $_ -match '\\CPP\\(SRC|TESTS)\\' })
         $good = @($flags | Where-Object { $_ -match '/W4' -and $_ -match '/std:c\+\+20' })
-        Check "F1 S10/S12 $cfg every file uses /W4 and C++20" ($flags.Count -eq 6 -and $good.Count -eq 6) "$($flags.Count) compiled files, $($good.Count) with both flags"
-        foreach ($p in 'game-performance-tracker', 'game-list-tests') {
+        Check "F1 S10/S12 $cfg every file uses /W4 and C++20" ($flags.Count -eq 8 -and $good.Count -eq 8) "$($flags.Count) compiled files, $($good.Count) with both flags"
+        foreach ($p in 'game-performance-tracker', 'tracker-tests') {
             $dlls = (cmd /c "dumpbin /nologo /dependents `"$Tmp\build\$cfg\$p.exe`"") -match '^\s+\S+\.dll' | ForEach-Object { $_.Trim() }
-            $other = @($dlls | Where-Object { $_ -notmatch '^(KERNEL32|ADVAPI32|MSVCP140D?|VCRUNTIME140(_1)?D?|ucrtbased|api-ms-win-crt-.*)\.dll$' })
+            $other = @($dlls | Where-Object { $_ -notmatch '^(KERNEL32|ADVAPI32|MSVCP140D?(_ATOMIC_WAIT)?|VCRUNTIME140(_1)?D?|ucrtbased|api-ms-win-crt-.*)\.dll$' })
             Check "S16 $cfg $p uses only Windows and MSVC DLLs" ($dlls.Count -gt 0 -and $other.Count -eq 0) ($dlls -join ', ')
         }
     }
@@ -57,9 +57,9 @@ if ($Part -eq 'clone') {
     cmd /c "git clone --quiet --no-hardlinks `"$Repo`" `"$base\game-performance-tracker`" 2>&1" | Out-Null
     $clone = "$base\game-performance-tracker"
     cmd /c "git -C `"$clone`" switch cpp-rewrite 2>&1" | Out-Null
-    foreach ($f in 'cpp\CMakeLists.txt', 'cpp\games.txt', 'cpp\src\main.cpp', 'cpp\src\game_list.h', 'cpp\src\game_list.cpp', 'cpp\src\tracker.h', 'cpp\src\tracker.cpp', 'cpp\tests\game_list_tests.cpp', 'docs\building.md') {
-        New-Item -ItemType Directory -Force (Split-Path "$clone\$f") | Out-Null; Copy-Item "$Repo\$f" "$clone\$f" -Force
-    }
+    cmd /c rmdir /s /q "$clone\cpp"; New-Item -ItemType Directory "$clone\cpp" | Out-Null
+    foreach ($f in 'CMakeLists.txt', 'games.txt', 'src', 'tests') { Copy-Item "$Repo\cpp\$f" "$clone\cpp" -Recurse }
+    Copy-Item "$Repo\docs\building.md" "$clone\docs\building.md" -Force
     Set-Location $clone
     # F1 E1/E2: an ordinary terminal, before the developer environment is loaded.
     $has = [bool](Get-Command cmake -ErrorAction SilentlyContinue); $message = ''
@@ -77,13 +77,13 @@ if ($Part -eq 'clone') {
     # S17: the tests must not need or change the real list, so lock it and the copies while they run.
     $files = 'cpp\games.txt', 'cpp\build\Debug\games.txt', 'cpp\build\Release\games.txt'
     $locks = $files | ForEach-Object { [IO.File]::Open("$clone\$_", 'Open', 'Read', 'None') }
-    $t = RunExe '.\cpp\build\Debug\game-list-tests.exe'
+    $t = RunExe '.\cpp\build\Debug\tracker-tests.exe'
     $locks | ForEach-Object { $_.Close() }
     Check 'S17 tests pass while every real list is locked' ($t.Exit -eq 0) "exit $($t.Exit), $($t.Out.Split("`n")[-1])"
     Remove-Item -Recurse -Force cpp/build
     $c = Build "$logs\clone-e7a.log" "cmake -S cpp -B cpp/build $gen"
     $c2 = Build "$logs\clone-e7b.log" 'cmake --build cpp/build --config Debug'
-    $r = RunExe '.\cpp\build\Debug\game-performance-tracker.exe'
+    $r = RunTracker '.\cpp\build\Debug\game-performance-tracker.exe'
     Check 'F1 E7 output deleted, then rebuilt' ($c -eq 0 -and $c2 -eq 0 -and $r.Out -ceq $normal) "exits $c, $c2"
 }
 
@@ -108,8 +108,8 @@ if ($Part -eq 'edge') {
     # S3
     $exeTime = (Get-Item $exe).LastWriteTimeUtc
     Text $real "first.exe`nsecond.exe`n"
-    $c = B; $r = RunExe $exe
-    Check 'S3 changed real list reaches the copy' ($c -eq 0 -and (Same $real $copy) -and $r.Out -ceq "Game Performance Tracker`nGames in list: 2`nfirst.exe`nsecond.exe") "exit $c [$($r.Out.Replace("`n", '\n'))]"
+    $c = B; $r = RunTracker $exe
+    Check 'S3 changed real list reaches the copy' ($c -eq 0 -and (Same $real $copy) -and $r.Out -ceq "Game Performance Tracker`nGames in list: 2`nfirst.exe`nsecond.exe`n$Wait") "exit $c [$($r.Out.Replace("`n", '\n'))]"
     Check 'S3 without recompiling' ((Get-Item $exe).LastWriteTimeUtc -eq $exeTime -and -not (Select-String $log -Pattern '^\s+\w+\.cpp$' -Quiet)) 'program file untouched'
     Check 'S15 a Debug build leaves the Release list alone' (-not (Same $real "$e\cpp\build\Release\games.txt")) ''
     $c = B 'Release'; Check 'S3 Release build updates its own copy' ($c -eq 0 -and (Same $real "$e\cpp\build\Release\games.txt")) "exit $c"
@@ -144,7 +144,11 @@ if ($Part -eq 'edge') {
     $c = B; $line = ErrorLine 'LNK1168|LNK1104'
     Stop-Process -Id $id -Force; Wait-Process -Id $id -ErrorAction SilentlyContinue
     Check 'F1 E5 program in use' ($c -ne 0 -and $line -ne '(none)') "exit $c; $line"
-    $c = B; $r = RunExe $exe
+    # F3 S11: the guide says a tracker that is waiting for a game blocks the build in the same way.
+    $p = Start-Process $exe -WindowStyle Hidden -PassThru; Start-Sleep 1
+    $c = B; $line = ErrorLine 'LNK1168|LNK1104'; $alive = -not $p.HasExited; Stop-Process -Id $p.Id -Force; $p.WaitForExit()
+    Check 'F1 E5/F3 S11 tracker waiting for a game' ($alive -and $c -ne 0 -and $line -ne '(none)') "exit $c; $line"
+    $c = B; $r = RunTracker $exe
     Check 'F1 S8 changed text is printed after a rebuild' ($c -eq 0 -and $r.Out.StartsWith("Changed Title`n")) "exit $c [$($r.Out.Split("`n")[0])]"
     Text $tracker $savedTracker
     if ($TitleOnly) { "$Fails failures"; return }

@@ -7,16 +7,16 @@ New-Item -ItemType Directory "$d\Asan", "$d\obj" | Out-Null
 Enter-Dev
 Set-Location "$d\obj"
 $cc = 'cl /nologo /std:c++20 /EHsc /W4 /MD /Zi /Od /fsanitize=address'
-$src = "$Repo\cpp"
-$c = Build "$d\app.log" "$cc $src\src\main.cpp $src\src\game_list.cpp $src\src\tracker.cpp /Fe:..\Asan\game-performance-tracker.exe"
-$c2 = Build "$d\tests.log" "$cc /I $src\src $src\tests\game_list_tests.cpp $src\src\game_list.cpp $src\src\tracker.cpp /Fe:..\Asan\game-list-tests.exe advapi32.lib"
+$src = "$Repo\cpp"; $lib = "$src\src\game_detection.cpp $src\src\game_list.cpp $src\src\text.cpp $src\src\tracker.cpp"
+$c = Build "$d\app.log" "$cc $src\src\main.cpp $lib /Fe:..\Asan\game-performance-tracker.exe"
+$c2 = Build "$d\tests.log" "$cc /I $src\src $src\tests\*.cpp $lib /Fe:..\Asan\tracker-tests.exe advapi32.lib"
 [IO.File]::WriteAllText("$d\obj\bad.cpp", "#include <cstdlib>`nint main(int argc, char**) { char* p = new char[4]; p[argc + 3] = 1; int r = p[argc]; delete[] p; return r; }`n")
 $c3 = Build "$d\bad.log" "$cc bad.cpp /Fe:bad.exe"
 Check 'ASan builds' ("$c$c2$c3" -eq '000') "exits $c $c2 $c3; warning lines: $(@(Select-String -Path "$d\app.log", "$d\tests.log" -Pattern '\bwarning\b').Count)"
 $r = [Qa]::Run("$d\obj\bad.exe", "$d\obj")
 Check 'ASan control: a deliberate overflow is reported' ($r.Exit -ne 0 -and [Text.Encoding]::ASCII.GetString($r.Err) -match 'heap-buffer-overflow') "exit $($r.Exit)"
 Copy-Item "$src\games.txt" "$d\Asan"
-$r = [Qa]::Run("$d\Asan\game-list-tests.exe", $d); $o = [Text.Encoding]::ASCII.GetString($r.Out)
+$r = [Qa]::Run("$d\Asan\tracker-tests.exe", $d); $o = [Text.Encoding]::ASCII.GetString($r.Out)
 Check 'ASan: project tests' ($r.Exit -eq 0 -and $r.Err.Length -eq 0) $o.Trim().Split("`n")[-1]
 if (-not $Quick) { & "$PSScriptRoot\program-tests.ps1" -BuildFolder $d -Config Asan }
 "$Fails failures in the ASan setup"

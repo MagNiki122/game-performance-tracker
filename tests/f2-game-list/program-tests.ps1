@@ -11,7 +11,7 @@ $eAcute = [string][char]0xE9; $EAcuteUp = [string][char]0xC9; $japan = [string][
 
 function Parse($r) {
     $err = $Utf8.GetString($r.Err)
-    [pscustomobject]@{ Exit = $r.Exit; TimedOut = $r.TimedOut; Out = $Utf8.GetString($r.Out).Replace("`r`n", "`n"); Err = $err
+    [pscustomobject]@{ Waiting = $r.Waiting; Exit = $(if ($r.Waiting) { "still waiting" } else { $r.Exit }); TimedOut = $r.TimedOut; Out = $Utf8.GetString($r.Out).Replace("`r`n", "`n"); Err = $err
         ErrLines = @($err.Replace("`r`n", "`n").Split("`n") | Where-Object { $_ -ne '' }) }
 }
 function Start-App($exePath = $exe, $cwd = "$work\app") { Parse ([Qa]::Run($exePath, $cwd)) }
@@ -31,8 +31,8 @@ function WarningsOk($lines, $warnings) {
 function Loads($name, [byte[]]$bytes, $names, $warnings = @()) {
     [IO.File]::WriteAllBytes($list, $bytes)
     $r = Start-App
-    $want = "$title`nGames in list: $(@($names).Count)`n" + ((@($names) | ForEach-Object { "$_`n" }) -join '')
-    $ok = -not $r.TimedOut -and $r.Exit -eq 0 -and $r.Out -ceq $want -and (WarningsOk $r.ErrLines $warnings)
+    $want = "$title`nGames in list: $(@($names).Count)`n" + ((@($names) | ForEach-Object { "$_`n" }) -join '') + $Wait
+    $ok = $r.Waiting -and $r.Out -ceq $want -and (WarningsOk $r.ErrLines $warnings)
     $d = Show $r; if ($d.Length -gt 330) { $d = $d.Substring(0, 330) + '...' }
     Check $name $ok $d
 }
@@ -55,7 +55,7 @@ Loads 'S6 edited list used on next start' (Utf "zeta.exe`nalpha.exe`n") @('zeta.
 Loads 'S5 one name, exactly at the minimum' (Utf "Solo.exe`n") @('Solo.exe')
 Copy-Item "$BuildFolder\$Config\games.txt" $list -Force
 $r = Start-App
-Check 'S1/S5 list made by the build' ($r.Exit -eq 0 -and $r.Err -eq '' -and $r.Out -ceq "$title`nGames in list: 3`nmarvelrivals.exe`nmarvel-Win64-Shipping.exe`nmarvel.exe`n") (Show $r)
+Check 'S1/S5 list made by the build' ($r.Waiting -and $r.Err -eq '' -and $r.Out -ceq "$title`nGames in list: 3`nmarvel-Win64-Shipping.exe`nmarvelrivals.exe`nmarvel.exe`n$Wait") (Show $r)
 
 # S7
 foreach ($c in '\', '/', ':', '*', '?', '"', '<', '>', '|') {
@@ -112,15 +112,15 @@ Stops 'S11 missing list' $null $missing
 [IO.File]::WriteAllBytes("$work\elsewhere\games.txt", (Utf "decoy.exe`n"))
 Stops 'E3 missing list, another games.txt in the start folder' $null $missing @() $exe "$work\elsewhere"
 [IO.File]::WriteAllBytes($list, (Utf "real.exe`n"))
-$want = "$title`nGames in list: 1`nreal.exe`n"
-$r = Start-App $exe "$work\elsewhere"; Check 'S4 started from a folder with a decoy list' ($r.Out -ceq $want -and $r.Exit -eq 0 -and $r.Err -eq '') (Show $r)
-$r = Start-App $exe 'C:\Windows'; Check 'S4 started from C:\Windows' ($r.Out -ceq $want -and $r.Exit -eq 0) (Show $r)
+$want = "$title`nGames in list: 1`nreal.exe`n$Wait"
+$r = Start-App $exe "$work\elsewhere"; Check 'S4 started from a folder with a decoy list' ($r.Out -ceq $want -and $r.Waiting -and $r.Err -eq '') (Show $r)
+$r = Start-App $exe 'C:\Windows'; Check 'S4 started from C:\Windows' ($r.Out -ceq $want -and $r.Waiting) (Show $r)
 Push-Location "$work\elsewhere"
-$o = (& '..\app\game-performance-tracker.exe') -join "`n"; $c = $LASTEXITCODE
-$old = $env:PATH; $env:PATH = "$work\app;$old"; $o2 = (& 'game-performance-tracker') -join "`n"; $c2 = $LASTEXITCODE; $env:PATH = $old
+$r = RunTracker '..\app\game-performance-tracker.exe'
+$old = $env:PATH; $env:PATH = "$work\app;$old"; $r2 = RunTracker 'game-performance-tracker.exe'; $env:PATH = $old
 Pop-Location
-Check 'S4 started by relative path' ("$o`n" -ceq $want -and $c -eq 0) $o.Replace("`n", '\n')
-Check 'S4 started by name through PATH' ("$o2`n" -ceq $want -and $c2 -eq 0) $o2.Replace("`n", '\n')
+Check 'S4 started by relative path' ($r.Waiting -and $r.Out -ceq $want) (Show $r)
+Check 'S4 started by name through PATH' ($r2.Waiting -and $r2.Out -ceq $want) (Show $r2)
 
 # S12, E4, E11
 $enc = 'UTF-?8|encod'
@@ -150,7 +150,7 @@ $h = [IO.File]::Open($list, 'Open', 'ReadWrite', 'ReadWrite'); $h.Lock(0, 100)
 Stops 'E4 part of the file locked' $null 'lock|in use|another'
 $h.Unlock(0, 100)
 $r = Start-App; $h.Close()
-Check 'S12 merely open for writing elsewhere still loads' ($r.Exit -eq 0 -and $r.Out -ceq "$title`nGames in list: 1`na.exe`n") (Show $r)
+Check 'S12 merely open for writing elsewhere still loads' ($r.Waiting -and $r.Out -ceq "$title`nGames in list: 1`na.exe`n$Wait") (Show $r)
 foreach ($right in 'R', 'F') {
     icacls $list /deny "*S-1-1-0:($right)" | Out-Null
     Stops "E4 access denied ($right)" $null 'denied|access|permission'
@@ -173,7 +173,7 @@ New-Item -ItemType Directory $dir | Out-Null; Copy-Item $exe $dir
 $e7 = "$dir\game-performance-tracker.exe"
 Stops 'E7 missing list, path bytes are correct UTF-8' $null $missing @() $e7 $work "$dir\games.txt"
 [IO.File]::WriteAllBytes("$dir\games.txt", (Utf "a.exe`n"))
-$r = Start-App $e7 $work; Check 'E7 loads from the folder' ($r.Exit -eq 0 -and $r.Out -ceq "$title`nGames in list: 1`na.exe`n") (Show $r)
+$r = Start-App $e7 $work; Check 'E7 loads from the folder' ($r.Waiting -and $r.Out -ceq "$title`nGames in list: 1`na.exe`n$Wait") (Show $r)
 [IO.File]::WriteAllBytes("$dir\games.txt", [byte[]](0xFF))
 Stops 'E7 invalid list, path readable' $null $enc @() $e7 $work "$dir\games.txt"
 "$Fails failures"

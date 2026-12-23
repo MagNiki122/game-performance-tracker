@@ -1,8 +1,7 @@
 #include "game_list.h"
 
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "text.h"
+#include "windows_handle.h"
 
 #include <algorithm>
 #include <climits>
@@ -14,63 +13,10 @@
 namespace
 {
 
-// Closes a file handle when it goes out of scope, on every path out of a function.
-class FileHandle
-{
-public:
-    explicit FileHandle(HANDLE handle) : handle_(handle) {}
-    ~FileHandle()
-    {
-        if (isOpen())
-            CloseHandle(handle_);
-    }
-    FileHandle(const FileHandle&) = delete;
-    FileHandle& operator=(const FileHandle&) = delete;
-
-    bool isOpen() const { return handle_ != INVALID_HANDLE_VALUE; }
-    HANDLE get() const { return handle_; }
-
-private:
-    HANDLE handle_;
-};
-
-// The text must be shorter than INT_MAX bytes. Bytes that aren't valid UTF-8, such as half of
-// a character that was cut in two, become the replacement character U+FFFD.
-std::wstring toWide(std::string_view text)
-{
-    if (text.empty())
-        return {};
-    const int bytes = static_cast<int>(text.size());
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), bytes, nullptr, 0);
-    std::wstring wide(length, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), bytes, wide.data(), length);
-    return wide;
-}
-
-std::string toUtf8(const std::wstring& wide)
-{
-    if (wide.empty())
-        return {};
-    const int length = static_cast<int>(wide.size());
-    const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, nullptr, 0, nullptr, nullptr);
-    std::string text(bytes, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, text.data(), bytes, nullptr, nullptr);
-    return text;
-}
-
 bool isValidUtf8(std::string_view text)
 {
     return text.empty()
         || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0) > 0;
-}
-
-// Compares names the way Windows compares file names, so É and é match too.
-bool sameIgnoringCase(std::string_view a, std::string_view b)
-{
-    const std::wstring wideA = toWide(a);
-    const std::wstring wideB = toWide(b);
-    return CompareStringOrdinal(wideA.data(), static_cast<int>(wideA.size()),
-                                wideB.data(), static_cast<int>(wideB.size()), TRUE) == CSTR_EQUAL;
 }
 
 std::string describeWindowsError(DWORD code)
@@ -187,8 +133,8 @@ void addLines(GameList& list, std::string_view text)
 DWORD readFile(const std::filesystem::path& file, std::string& text)
 {
     // Sharing everything means a program that only has the file open, such as an editor, doesn't block us.
-    const FileHandle handle(CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                                        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    const WindowsHandle handle(CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
     if (!handle.isOpen())
         return GetLastError();
 

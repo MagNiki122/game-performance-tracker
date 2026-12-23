@@ -2,6 +2,7 @@
 // folder, so the real cpp/games.txt is never used. IDs such as S7 are rules in
 // docs/specs/game-list.md.
 
+#include "test_helpers.h"
 #include "tracker.h"
 
 #define NOMINMAX
@@ -13,37 +14,42 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
 
 namespace
 {
 
-namespace fs = std::filesystem;
-
 const std::string title = "Game Performance Tracker\n";
 
-int passed = 0;
-int failed = 0;
-
-struct Result
+// Runs the tracker as if only runningGame is running, so it finds that game at once instead of waiting.
+Result run(const fs::path& file, const std::string& runningGame)
 {
-    int exitCode;
-    std::string out;
-    std::string err;
-};
-
-Result run(const fs::path& file)
-{
+    bool checked = false;
+    const auto listPrograms = [&] {
+        // Without this limit, a list that loads wrongly would make the test wait forever.
+        if (checked)
+            throw std::runtime_error("the tracker didn't find " + runningGame + ", so the list didn't load correctly");
+        checked = true;
+        return ProgramNames(std::vector<std::string>{runningGame});
+    };
     std::ostringstream out;
     std::ostringstream err;
-    const int exitCode = runTracker(file, out, err);
-    return {exitCode, out.str(), err.str()};
+    try
+    {
+        const int exitCode = runTracker(file, out, err, listPrograms);
+        return {exitCode, out.str(), err.str()};
+    }
+    catch (const std::exception& error)
+    {
+        return {-1, out.str(), err.str() + error.what()}; // -1 is never a real exit code, so the test fails.
+    }
 }
 
 void write(const fs::path& file, std::string_view contents)
@@ -70,26 +76,15 @@ void writeUnreadable(const fs::path& file)
     CloseHandle(handle);
 }
 
-void check(const std::string& name, bool ok, const Result& result)
-{
-    std::cout << (ok ? "PASS  " : "FAIL  ") << name << '\n';
-    if (ok)
-    {
-        ++passed;
-        return;
-    }
-    ++failed;
-    std::cout << "      exit code: " << result.exitCode << "\n      output: " << result.out
-              << "\n      errors: " << result.err << '\n';
-}
-
 // Expects these names to load, with exactly these warnings.
 void expectLoaded(const std::string& name, const fs::path& file, std::string_view contents, int count,
                   const std::string& names, const std::string& warnings = "")
 {
     write(file, contents);
-    const Result result = run(file);
-    const std::string expected = title + std::format("Games in list: {}\n", count) + names;
+    const std::string firstName = names.substr(0, names.find('\n'));
+    const Result result = run(file, firstName);
+    const std::string expected = title + std::format("Games in list: {}\n", count) + names
+        + "Waiting For Game...\nGame Detected: " + firstName + "\n";
     check(name, result.exitCode == 0 && result.out == expected && result.err == warnings, result);
 }
 
@@ -98,7 +93,7 @@ void expectStop(const std::string& name, const fs::path& file, const std::string
 {
     const std::u8string utf8Path = file.u8string(); // The program writes paths as UTF-8.
     const std::string path(utf8Path.begin(), utf8Path.end());
-    const Result result = run(file);
+    const Result result = run(file, "a.exe");
     const bool ok = result.exitCode == 1 && result.out == title && result.err.starts_with(warnings + "Error: ")
         && result.err.find(reason) != std::string::npos && result.err.find(path) != std::string::npos;
     check(name, ok, result);
@@ -183,28 +178,10 @@ void testStops(const fs::path& file)
 
 } // namespace
 
-int main()
+void runGameListTests(const fs::path& folder)
 {
-    // The process ID keeps two test runs at the same time apart. The letters \u00E9 and \u65E5 check
-    // that paths with non-English characters work (E7).
-    const fs::path folder = fs::temp_directory_path() / std::format(L"game-list-tests-\u00E9\u65E5-{}", GetCurrentProcessId());
-    try
-    {
-        fs::create_directories(folder);
-        const fs::path file = folder / "games.txt";
-        testLines(file);
-        testEncodings(file);
-        testStops(file);
-    }
-    catch (const std::exception& error)
-    {
-        std::cout << "FAIL  the tests couldn't finish: " << error.what() << '\n';
-        ++failed;
-    }
-
-    std::error_code ignored;
-    fs::remove_all(folder, ignored);
-
-    std::cout << passed << " passed, " << failed << " failed\n";
-    return failed == 0 ? 0 : 1;
+    const fs::path file = folder / "games.txt";
+    testLines(file);
+    testEncodings(file);
+    testStops(file);
 }

@@ -3,9 +3,9 @@
 . "$PSScriptRoot\common.ps1"
 $w = "$Tmp\retest"; if (Test-Path $w) { cmd /c rmdir /s /q "$w" }
 New-Item -ItemType Directory $w | Out-Null
-$build = "$Tmp\build"; $title = "Game Performance Tracker`r`n"
+$build = "$Tmp\build"; $title = "Game Performance Tracker`r`n"; $wait2 = "Waiting For Game...`r`n"
 $e = [string][char]0xE9; $jp = [string][char]0x65E5 + [char]0x672C
-function Go($exe) { $r = [Qa]::Run($exe, $w); [pscustomobject]@{ Exit = $r.Exit; Out = $Utf8.GetString($r.Out); Err = $Utf8.GetString($r.Err) } }
+function Go($exe) { $r = [Qa]::Run($exe, $w); [pscustomobject]@{ Waiting = $r.Waiting; Exit = $(if ($r.Waiting) { "still waiting" } else { $r.Exit }); Out = $Utf8.GetString($r.Out); Err = $Utf8.GetString($r.Err) } }
 function Show($r) { "exit=$($r.Exit) out=[$($r.Out.Replace("`r`n", '\n'))] err=[$($r.Err.Replace("`r`n", '\n'))]" }
 Enter-Dev
 
@@ -15,7 +15,7 @@ foreach ($cfg in 'Debug', 'Release') {
         $d = "$w\temp $cfg $n"; New-Item -ItemType Directory $d | Out-Null
         $watch = New-Object IO.FileSystemWatcher $d; [void](Register-ObjectEvent $watch Created -SourceIdentifier qa); $watch.EnableRaisingEvents = $true
         $old = $env:TEMP, $env:TMP; $env:TEMP = $d; $env:TMP = $d
-        $r = Go "$build\$cfg\game-list-tests.exe"
+        $r = Go "$build\$cfg\tracker-tests.exe"
         $env:TEMP, $env:TMP = $old; Start-Sleep -Milliseconds 300
         $used = @(Get-Event -SourceIdentifier qa -ErrorAction SilentlyContinue).Count
         Unregister-Event qa; Get-Event | Remove-Event; $watch.Dispose()
@@ -50,7 +50,7 @@ $m = [IO.File]::ReadAllText("$w\nofolder\main.cpp"); if (-not $m.Contains('if (l
 [IO.File]::WriteAllText("$w\nofolder\main.cpp", $m.Replace('if (length == 0)', 'if (true)'))
 foreach ($d in 'old', 'nofolder') {
     Set-Location "$w\$d"
-    $c = Build "$w\$d.log" 'cl /nologo /std:c++20 /EHsc /MD main.cpp game_list.cpp tracker.cpp /Fe:t.exe'
+    $c = Build "$w\$d.log" 'cl /nologo /std:c++20 /EHsc /MD main.cpp game_detection.cpp game_list.cpp text.cpp tracker.cpp /Fe:t.exe'
     if ($c -ne 0) { throw "couldn't build $d" }
 }
 Set-Location $w
@@ -75,7 +75,7 @@ foreach ($k in $exes.Keys) {
     $src = if ($k -like 'prev*') { "$w\old\t.exe" } else { "$($exes[$k])\game-performance-tracker.exe" }
     Copy-Item $src "$d\t.exe"; [IO.File]::WriteAllBytes("$d\games.txt", $bytes)
     $r = Go "$d\t.exe"
-    Check "S7/E13 $line control-character lines, $k" ($r.Exit -eq 0 -and $r.Out -ceq "${title}Games in list: 1`r`ngood.exe`r`n" -and $r.Err -ceq $want.ToString()) "exit $($r.Exit), $(@($r.Err -split "`r`n").Count - 1) warnings, exact match: $($r.Err -ceq $want.ToString())"
+    Check "S7/E13 $line control-character lines, $k" ($r.Waiting -and $r.Out -ceq "${title}Games in list: 1`r`ngood.exe`r`n$wait2" -and $r.Err -ceq $want.ToString()) "exit $($r.Exit), $(@($r.Err -split "`r`n").Count - 1) warnings, exact match: $($r.Err -ceq $want.ToString())"
 }
 
 # Output, line rules in building.md, and E12 to E14.
@@ -85,11 +85,11 @@ foreach ($cfg in 'Debug', 'Release') {
     Copy-Item "$build\$cfg\game-performance-tracker.exe" $d; $x = "$d\game-performance-tracker.exe"
     function Case($name, $s, $out, $errText = '') {
         [IO.File]::WriteAllBytes($l, (Utf $s)); $r = Go $x
-        Check "$name, $cfg" ($r.Exit -eq 0 -and $r.Out -ceq "$title$out" -and $r.Err -ceq $errText) (Show $r)
+        Check "$name, $cfg" ($r.Waiting -and $r.Out -ceq "$title$out$wait2" -and $r.Err -ceq $errText) (Show $r)
     }
     $r = Go $x; Check "S11/S14 stop: missing list, $cfg" ($r.Exit -eq 1 -and $r.Out -ceq $title -and $r.Err.Contains('The game list is missing') -and $r.Err.Contains($l)) (Show $r)
     Copy-Item "$build\$cfg\games.txt" $l; $r = Go $x
-    Check "S5 normal output, $cfg" ($r.Exit -eq 0 -and $r.Err -eq '' -and $r.Out -ceq "${title}Games in list: 3`r`nmarvelrivals.exe`r`nmarvel-Win64-Shipping.exe`r`nmarvel.exe`r`n") (Show $r)
+    Check "S5 normal output, $cfg" ($r.Waiting -and $r.Err -eq '' -and $r.Out -ceq "${title}Games in list: 3`r`nmarvel-Win64-Shipping.exe`r`nmarvelrivals.exe`r`nmarvel.exe`r`n$wait2") (Show $r)
     Case 'Guide/S7 .exe in upper or lower case' "a.EXE`nb.Exe`n" "Games in list: 2`r`na.EXE`r`nb.Exe`r`n"
     Case 'Guide/S9 spaces and tabs before #' "  # x`n`t#y.exe`n `t # z`na.exe`n" "Games in list: 1`r`na.exe`r`n"
     $bom = [string][char]0xFEFF
