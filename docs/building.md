@@ -66,6 +66,8 @@ cmake --build cpp/build --config Release
 
 Each build worked if its output has a line naming the program it made, such as `game-performance-tracker.vcxproj -> ...\cpp\build\Debug\game-performance-tracker.exe`, and no `error` lines. You see that line even if the program was already up to date. `$LASTEXITCODE` is 0 after a build that worked, and another number after one that failed. This only counts if `cmake` ran: if you see "not recognized", nothing was built, and `$LASTEXITCODE` still has its value from an earlier command.
 
+The build also copies the game list, `cpp/games.txt`, next to the program. If the list is missing or can't be copied, the build fails with an error naming the file.
+
 After changing the code, run the build command again. If the program is still running, for example paused in a debugger, close it first. Otherwise the build can't replace the file and fails with `LNK1168` or `LNK1104`.
 
 ## 6. Run
@@ -75,13 +77,66 @@ After changing the code, run the build command again. If the program is still ru
 .\cpp\build\Release\game-performance-tracker.exe
 ```
 
-Each one prints this line and closes:
+Each one prints the games in its list and closes:
 
 ```
 Game Performance Tracker
+Games in list: 3
+marvelrivals.exe
+marvel-Win64-Shipping.exe
+marvel.exe
 ```
 
 Run it from a terminal. If you double-click it, its window may close too quickly to read.
+
+The program reads `games.txt` from the folder its `.exe` is in. If you move the `.exe`, move `games.txt` with it.
+
+## 7. Change the game list
+
+1. Edit `cpp/games.txt`.
+2. Run the build command from step 5 again. It copies the list next to the program.
+3. Start the program again. It reads the list only when it starts.
+
+Each build updates only its own copy: building Debug doesn't change the list Release uses. Don't edit the copy next to the program, because the next build overwrites it.
+
+Rules for the file:
+
+- Put one name on each line, exactly as Task Manager's **Details** tab shows it, such as `marvel.exe`.
+- Lines that start with `#` are notes and are ignored, even with spaces or tabs before the `#`. A `#` later in a line doesn't start a note.
+- Blank lines, spaces and tabs around a name, and repeated names are fine. Names that differ only in upper and lower case count as repeats, and the first is kept.
+- A name that doesn't end in `.exe` (in upper or lower case), or that contains `\ / : * ? " < > |` or a control character, is skipped with a warning that gives its line number.
+- Save the file as UTF-8, which is Notepad's default. "UTF-8 with BOM" works too, and so do both Windows and Unix line endings.
+
+If the program can't use the list, it shows one of these errors with the file's full path, and exits with code 1:
+
+| Error | What to do |
+|---|---|
+| `The game list is missing` | Build again, or put `games.txt` next to the `.exe` |
+| `The game list can't be used because it isn't saved as UTF-8 text` | In Notepad, use **Save as** and set **Encoding** to UTF-8 |
+| `The game list can't be used because` followed by another reason | Fix the reason given, such as closing the program that has locked the file |
+| `The game list has no usable names` | Add at least one name, and fix any lines the warnings mention |
+
+Fix the list in `cpp/games.txt`, then build again.
+
+One other error is very unlikely: `Windows didn't say which folder the program is in`. Start the program again. If the error comes back, move the program and `games.txt` to another folder.
+
+## 8. Run the automated tests
+
+After a build, run the command for the version you built.
+
+Debug:
+
+```powershell
+.\cpp\build\Debug\game-list-tests.exe
+```
+
+Release:
+
+```powershell
+.\cpp\build\Release\game-list-tests.exe
+```
+
+It lists each test as `PASS` or `FAIL`, then the totals. `$LASTEXITCODE` is 0 only if every test passed. The tests use temporary files, never `cpp/games.txt`.
 
 ## Start again from a clean build
 
@@ -101,6 +156,7 @@ cmake --build tests/tmp/build --config Debug
 cmake --build tests/tmp/build --config Release
 .\tests\tmp\build\Debug\game-performance-tracker.exe
 .\tests\tmp\build\Release\game-performance-tracker.exe
+.\tests\tmp\build\Debug\game-list-tests.exe
 ```
 
 Git ignores `cpp/build` and `tests/tmp`. If you choose another folder inside the project, Git lists the build output as new files.

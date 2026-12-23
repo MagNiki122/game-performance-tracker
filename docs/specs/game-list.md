@@ -107,6 +107,9 @@ Where F1 S14 refers to F1 S2 and S3, use the F2 replacements.
 - **E9:** A name contains non-English characters or spaces inside it, such as `Pokémon Game.exe`. It is a usable name.
 - **E10:** One line is bad and the rest are good. There is one warning, the rest load, and the exit code is 0.
 - **E11:** The file is UTF-16 without a byte order mark. It can pass as valid UTF-8 with control characters in every line. The program still stops with exit code 1, either as in S12 or with warnings as in S13.
+- **E12:** Known, accepted case: if a folder named `games.txt` is next to the `.exe`, the build puts the list inside it and still succeeds.
+- **E13:** Known, accepted case: warnings show control characters as codes, such as `\x1B`, not as the raw characters.
+- **E14:** Known, accepted case: if the file starts with two byte order marks, only the first is removed, so the second stays as an invisible part of the first name.
 
 Games exiting, missing sensors and shutdown partway through don't apply: the program reads one file and closes.
 
