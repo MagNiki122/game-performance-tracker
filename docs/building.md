@@ -82,8 +82,8 @@ Each one prints the games in its list and closes:
 ```
 Game Performance Tracker
 Games in list: 3
-marvelrivals.exe
 marvel-Win64-Shipping.exe
+marvelrivals.exe
 marvel.exe
 ```
 

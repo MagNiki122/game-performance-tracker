@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 is finished on the laptop (commit `27a094f`) and "not tested" on the desktop. The user approved the F2 spec on 2026-12-23.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`) and F2 (commit `7fdbbc5`) are finished on the laptop and "not tested" on the desktop. The user approved the F3 spec on 2026-12-23.
 
 ## Goal
 
@@ -23,7 +23,7 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 
 F6 and F7 don't depend on each other, so they can be swapped.
 
-The F1 spec is `docs/specs/cpp-project-skeleton.md` and the F2 spec is `docs/specs/game-list.md`. Each later feature gets its own spec when its turn comes.
+The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, and the F3 spec is `docs/specs/game-detection.md`. Each later feature gets its own spec when its turn comes.
 
 **AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
 
@@ -46,7 +46,7 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-V-Q3 and all the F1 and F2 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q3, V-Q4, V-Q6 and all the F1, F2 and F3 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
@@ -57,16 +57,11 @@ V-Q3 and all the F1 and F2 questions have been answered. Each of the others need
   - Yes: stopping early is defined and tested.
   - No: V1 is smaller; what happens to a session in progress is not guaranteed.
 - **V-Q3 (before F2): Can the program use third-party libraries?** Answered by the user: only when the user approves each one. None is approved for F2.
-- **V-Q4 (before F3): How does the tracker run?**
-  - You start it in a terminal, as with Python: simple; you have to remember to start it, and a window stays open.
-  - In the background, started by you: no window in the way; it needs another way to show the summary and be stopped.
-  - In the background, started with Windows: nothing to remember; also needs setup and a way to turn it off.
+- **V-Q4 (before F3): How does the tracker run?** Answered by the user: they start it in a terminal, as with Python.
 - **V-Q5 (before F5): Does V1 include disk space?** Python records how full `C:` is (`src/gpl/main.py:20`); your goal lists only CPU, RAM and GPU.
   - Yes: matches Python; needs one more small feature.
   - No: V1 is smaller, and that data is no longer recorded.
-- **V-Q6 (before F3): May the tracker require administrator rights?**
-  - No: starts without a prompt; some information may be unavailable.
-  - Yes: more information is available; Windows asks for permission at each start.
+- **V-Q6 (before F3): May the tracker require administrator rights?** Answered by the user: no.
 - **V-Q7 (before F5): Is there a limit on how much the tracker may slow the PC while you play?**
   - A limit, such as a maximum CPU percentage and memory use: it can be tested; you need to choose the numbers.
   - No limit: nothing to measure; a slowdown wouldn't fail any test.
@@ -112,29 +107,17 @@ The user approved the spec, `docs/specs/game-list.md`, on 2026-12-23. No questio
 
 ### F3: Game detection
 
-- **F3-Q1: How should names be compared?** See finding 6.
-  - Ignore upper and lower case everywhere: every entry can match.
-  - Keep both Python behaviors: `marvel-Win64-Shipping.exe` is detected, but its process ID isn't found, so GPU use for that game alone wouldn't work.
-- **F3-Q2: Which game is tracked if several listed programs are running?** Python takes the first one Windows lists, which you can't control (`src/gpl/detection.py:18-21`).
-  - The first one found: matches Python.
-  - The one highest in your list: you control it through the order.
-  - The one in the foreground: follows what you're using; may change as you switch windows.
-  - All of them, as separate sessions: nothing is missed; more complex.
-- **F3-Q3: Should a game that was already running when the tracker starts be tracked?** Python does.
-  - Yes: you can start the tracker late; the session misses the beginning.
-  - No: every session is complete; a game already running is ignored.
-- **F3-Q4: How often should it look for a game?** Python looks every 3 seconds (`src/gpl/detection.py:28`).
-  - Every 3 seconds: matches Python.
-  - Another interval: shorter detects sooner and does more work; longer is the reverse.
-- **F3-Q5: What if a process's name can't be read?** Python would stop with an error.
-  - Skip it: tracking continues; if it was the game, you wouldn't know why it wasn't detected.
-  - Skip it and show a message: you can see the cause; there may be many messages.
-- **F3-Q6: What name should be shown?**
-  - The program's file name, such as `marvel-Win64-Shipping.exe`: matches Python; nothing to set up.
-  - A friendly name, such as "Marvel Rivals": easier to read; you add it to the list for each game.
-- **F3-Q7: How should running programs be found?**
-  - Take a list of running processes at each check: works like Python; very short runs can be missed.
-  - Have Windows notify the tracker when a process starts: faster; more complex, and some methods need administrator rights (V-Q6).
+The user approved the spec, `docs/specs/game-detection.md`, on 2026-12-23. It calls these Q1 to Q8. The user's answers:
+
+- **F3-Q1 Comparing names:** upper and lower case don't matter.
+- **F3-Q2 Several listed games running:** track the one highest in the list.
+- **F3-Q3 Game already running when the tracker starts:** track it.
+- **F3-Q4 How often to look:** every 3 seconds, like Python.
+- **F3-Q5 Processes whose names can't be read:** skip them silently.
+- **F3-Q6 Name shown:** the program's file name, such as `marvel-Win64-Shipping.exe`.
+- **Order of `cpp/games.txt`:** `marvel-Win64-Shipping.exe` goes first, because it is probably the real game and the others may be launchers.
+- **F3-Q7 How games are detected:** the tracker checks the list of running programs itself, design A in `docs/designs/game-detection.md`.
+- **F3-Q8 Windows can't provide the running programs:** show the message once and keep trying.
 
 ### F4: Game close detection
 
@@ -151,6 +134,9 @@ The user approved the spec, `docs/specs/game-list.md`, on 2026-12-23. No questio
 - **F4-Q4: How quickly must closing be noticed?**
   - Within about 1 second: matches Python, which checks before each sample (`src/gpl/main.py:14`).
   - Another limit that you choose.
+- **F4-Q5: If a listed launcher was found first, what happens when a game higher in the list starts?**
+  - Keep tracking the launcher: the tracked program never changes during a session; the real game isn't the one tracked.
+  - Switch to the higher game: the real game is tracked; the tracked program changes partway through.
 
 ### F5: CPU usage
 

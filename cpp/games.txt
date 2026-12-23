@@ -1,5 +1,5 @@
 # Games the tracker looks for: one .exe name per line.
 # Edit this file, not the copy next to the program, then build again.
-marvelrivals.exe
 marvel-Win64-Shipping.exe
+marvelrivals.exe
 marvel.exe
