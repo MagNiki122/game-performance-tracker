@@ -6,3 +6,5 @@ venv/
 .env
 *.csv
 *.db
+cpp/build/
+tests/tmp/

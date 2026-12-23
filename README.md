@@ -8,3 +8,6 @@ Tracking my PC's performance while gaming — built in phases, learning as I go.
 - [ ] Phase 2 — Continuous monitoring
 - [ ] Phase 3 — Detect games
 ...
+
+## C++ version
+The tracker is being rewritten in C++. To build and run it, see [docs/building.md](docs/building.md).
