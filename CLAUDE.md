@@ -8,4 +8,6 @@ We are rewriting this Python tracker in C++ for Windows. The Python code in `src
 - **Throwaway experiments are allowed without a spec, but only in `experiments/`.** Never copy experiment code into the app.
 - **After each feature, explain it to me and ask me 3 questions** about how it works. Don't commit until I've answered them and approved the commit.
 - **Never change code after a review without my approval.** Show me the findings and wait for me to say which to fix.
+- **Start every qa or reviewer report to me with one short table** of the problems and your recommendation for each.
+- **After small fixes, retest only what changed, plus the automated tests.** Do a full qa run once per feature.
 - **Mark anything that needs the AMD desktop GPU as "not tested" on the laptop.** Simulated data or a different GPU doesn't count as testing it.
