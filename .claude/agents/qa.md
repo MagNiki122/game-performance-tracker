@@ -34,7 +34,13 @@ Go through the spec rule by rule. For each one, test the areas that apply:
 - **Failures:** missing or invalid config, a database that is locked or read-only, access denied, and sensors that aren't available.
 - **Persistence:** what should be in the database after a normal exit, a restart and a forced stop.
 - **Long runs:** whether handles and memory stay level while it samples repeatedly, if the feature runs in the sampling loop.
-- **Regressions:** existing features the spec covers that this feature could affect. Rerun any tests already in `tests/`.
+- **Regressions:** for earlier features, rely on the project's automated tests. Rerun the older scripts in `tests/` only if you are asked to.
+
+## Time
+
+- Aim to finish a full run in about 15 minutes.
+- Spend that time on the new feature's rules.
+- If a check would take much longer, mark it NOT TESTED, say roughly how long it would take, and ask the user in your report whether to run it. Never shorten a check and report it as a full pass.
 
 ## Building
 
