@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`) and F2 (commit `7fdbbc5`) are finished on the laptop and "not tested" on the desktop. The user approved the F3 spec on 2026-12-23.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`) and F3 (commit `5d66f81`) are finished on the laptop and "not tested" on the desktop. The user approved the F4 spec on 2026-12-23; it isn't built yet.
 
 ## Goal
 
@@ -23,9 +23,11 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 
 F6 and F7 don't depend on each other, so they can be swapped.
 
-The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, and the F3 spec is `docs/specs/game-detection.md`. Each later feature gets its own spec when its turn comes.
+The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, and the F4 spec is `docs/specs/game-close-detection.md`. Each later feature gets its own spec when its turn comes.
 
 **AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
+
+**Real games:** the user won't run the tracker with Marvel Rivals until they have checked its rules. Until then, detecting a real game (F3) and noticing that it closed (F4) stay "not tested". Stand-in programs count as simulated.
 
 ## What the Python version does today
 
@@ -46,7 +48,7 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-V-Q3, V-Q4, V-Q6 and all the F1, F2 and F3 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q3, V-Q4, V-Q6, and all the F1, F2, F3 and F4 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
@@ -121,22 +123,15 @@ The user approved the spec, `docs/specs/game-detection.md`, on 2026-12-23. It ca
 
 ### F4: Game close detection
 
-- **F4-Q1: When does a session end?** See finding 4.
-  - When the detected process ends: exact; a launcher that starts the real game and closes would end the session.
-  - When no process with that name is left: handles several copies; has the same launcher problem if the names differ.
-  - When no listed program is running: matches Python; another listed app keeps the session open.
-- **F4-Q2: What happens after a session?**
-  - Wait for the next game: matches Python; one start covers many sessions.
-  - Close the tracker: you start it again for each game.
-- **F4-Q3: If the game restarts soon after closing, is that a new session?**
-  - Always new: matches Python if a check happens while it is closed; a crash or launcher splits one play session in two.
-  - Same session within a set time: keeps it together; the summary is delayed by that time, which you choose.
-- **F4-Q4: How quickly must closing be noticed?**
-  - Within about 1 second: matches Python, which checks before each sample (`src/gpl/main.py:14`).
-  - Another limit that you choose.
-- **F4-Q5: If a listed launcher was found first, what happens when a game higher in the list starts?**
-  - Keep tracking the launcher: the tracked program never changes during a session; the real game isn't the one tracked.
-  - Switch to the higher game: the real game is tracked; the tracked program changes partway through.
+The user approved the spec, `docs/specs/game-close-detection.md`, on 2026-12-23. It calls these Q1 to Q6. The user's answers:
+
+- **F4-Q1 When a game has closed:** when no program with that name is running any more.
+- **F4-Q2 After a session:** wait for the next game, like Python.
+- **F4-Q3 Game restarts soon after closing:** it is a new session.
+- **F4-Q4 How quickly closing is noticed:** within 4 seconds, using the same 3-second check as F3.
+- **F4-Q5 A game higher in the list starts after a launcher was found:** switch to the higher game.
+- **F4-Q6 Is a switch the same session:** no, it is a new session, so the launcher and the game each get their own summary.
+- **Design:** no architect is needed, because F4 uses F3's check (design A). The tracker must never open a handle to a game's process (`CLAUDE.md`), so it can't ask Windows to signal when the game closes.
 
 ### F5: CPU usage
 
