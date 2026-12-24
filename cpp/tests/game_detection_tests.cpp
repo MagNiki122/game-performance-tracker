@@ -21,6 +21,7 @@
 #include <functional>
 #include <optional>
 #include <ostream>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -78,23 +79,14 @@ std::string detected(const std::string& game)
     return "Game Detected: " + game + "\n";
 }
 
-// Whether this is a complete CPU line, such as "21:15:03  CPU 23.4%". '0' in the pattern means any digit.
+// Whether this is a complete sample line, such as "21:15:03  CPU 23.4%  RAM 41.2% (13.1 GB)".
 bool isCpuLine(const std::string& line)
 {
-    const auto matches = [](std::string text, const std::string& pattern) {
-        for (char& character : text)
-        {
-            if (character >= '0' && character <= '9')
-                character = '0';
-        }
-        return text == pattern;
-    };
-    const std::string start = "00:00:00  CPU ";
-    return matches(line, start + "0.0%") || matches(line, start + "00.0%") || matches(line, start + "000.0%")
-        || matches(line, start + "not available");
+    static const std::regex pattern(R"(\d\d:\d\d:\d\d  CPU (\d{1,3}\.\d%|not available)  RAM (\d{1,3}\.\d% \(\d+\.\d GB\)|not available))");
+    return std::regex_match(line, pattern);
 }
 
-// Removes the CPU lines (F5), so that a test can check the other messages.
+// Removes the CPU and RAM lines (F5, F6), so that a test can check the other messages.
 std::string withoutCpuLines(const std::string& text)
 {
     std::istringstream lines(text);

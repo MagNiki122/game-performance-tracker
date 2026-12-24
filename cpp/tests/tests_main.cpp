@@ -75,6 +75,7 @@ int main(int argumentCount, char* arguments[])
         fs::create_directories(folder);
         runGameListTests(folder);
         runCpuUsageTests();
+        runRamUsageTests();
         runGameDetectionTests(folder);
     }
     catch (const std::exception& error)

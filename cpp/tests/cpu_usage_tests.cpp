@@ -35,25 +35,10 @@ const std::string waiting = "Waiting For Game...\n";
 const std::string detected = "Game Detected: game.exe\n";
 const std::string missing = "not available";
 
-// The line for a sample that was due at this time.
+// The line for a sample that was due at this time. RAM is always the same in these tests.
 std::string line(const SimulatedPc& pc, Time due, const std::string& usage)
 {
-    return localTimeText(pc.wallAt(due)) + "  CPU " + usage + "\n";
-}
-
-// Runs the tracker's loop on a simulated PC until the test's end time, and returns its output.
-Result run(SimulatedPc& pc, const Names& games = {"game.exe"})
-{
-    std::ostringstream out;
-    std::ostringstream err;
-    try
-    {
-        watchGames(games, pc.platform(), 3s, out, err);
-    }
-    catch (const EndOfTest&)
-    {
-    }
-    return {stillRunning, out.str(), err.str()};
+    return localTimeText(pc.wallAt(due)) + "  CPU " + usage + "  RAM 37.5% (6.0 GB)\n";
 }
 
 void expectOutput(const std::string& name, SimulatedPc& pc, const std::string& expected)
@@ -282,7 +267,7 @@ void testSessions()
             session.update(out);
         }
         const std::vector<Sample>& samples = session.samples();
-        bool ok = samples.size() == 36000 && sizeof(Sample) <= 32;
+        bool ok = samples.size() == 36000 && sizeof(Sample) <= 48; // 48 is from F6 S6.
         for (std::size_t i = 0; ok && i < samples.size(); ++i)
             ok = samples[i].time == pc.wallAt((i + 1) * 1s);
         // Sample 3 covers 2 seconds, because sample 2 failed, and half of the second one was busy.

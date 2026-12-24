@@ -94,18 +94,21 @@ It checks every 3 seconds. A game that is already running counts too. When it fi
 Game Detected: marvel-Win64-Shipping.exe
 ```
 
-While the game runs, it prints the whole PC's CPU usage every second:
+While the game runs, it prints the whole PC's CPU and RAM usage every second:
 
 ```
-21:15:03  CPU 23.4%
-21:15:04  CPU 25.1%
+21:15:03  CPU 23.4%  RAM 41.2% (13.1 GB)
+21:15:04  CPU 25.1%  RAM 41.3% (13.1 GB)
 ```
 
 - **The time** is when the reading was due, in your PC's time zone. The first line comes one second after the game is found.
-- **Gaps:** if the PC is too busy to take a reading within half a second, that line is skipped, and the next one covers the gap. The time also jumps if the PC sleeps or its clock is changed.
+- **Gaps:** if the PC is too busy to take a reading within half a second, that line is skipped, and the next CPU reading covers the gap. The time also jumps if the PC sleeps or its clock is changed.
 - **`CPU not available`** means that there is no reading for that second. Windows couldn't provide it, or the PC has just woken from sleep. The tracker keeps trying every second.
-- **Task Manager can show a different number.** The tracker shows how much of the time the processor was busy. Task Manager also takes the processor's speed into account, and updates at different moments.
-- **On a PC with more than 64 logical processors,** the readings may be wrong.
+- **The RAM figure in GB** is the amount in use, not the total installed. The percentage is of the RAM Windows can use, which can be slightly less than what is installed. RAM that Windows only uses to cache files counts as available. 1 GB here is 1024 × 1024 × 1024 bytes.
+- **`RAM not available`** means that Windows couldn't provide the RAM reading for that second. The tracker keeps trying every second. CPU and RAM can fail separately.
+- **Task Manager can show a different CPU number.** The tracker shows how much of the time the processor was busy. Task Manager also takes the processor's speed into account, and updates at different moments.
+- **Task Manager can show a slightly different RAM number.** One possible reason is that it updates at different moments. How it counts RAM in use hasn't been checked.
+- **On a PC with more than 64 logical processors,** the CPU readings may be wrong.
 
 The readings aren't saved yet, so they are gone when the game closes or you stop the tracker. Because the tracker looks for games every 3 seconds, a few CPU lines can appear after the game has closed.
 

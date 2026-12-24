@@ -18,6 +18,7 @@ add_library(tracker-code STATIC
     src/cpu_usage.cpp
     src/game_detection.cpp
     src/game_list.cpp
+    src/ram_usage.cpp
     src/session.cpp
     src/text.cpp
     src/tracker.cpp
@@ -45,5 +46,6 @@ add_executable(tracker-tests
     tests/cpu_usage_tests.cpp
     tests/game_detection_tests.cpp
     tests/game_list_tests.cpp
+    tests/ram_usage_tests.cpp
 )
 target_link_libraries(tracker-tests PRIVATE tracker-code)

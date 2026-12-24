@@ -17,7 +17,7 @@ struct Platform; // In platform.h, which includes this file.
 
 // Checks which games are running, again and again, and reports when one is found, when it has
 // closed, and when a game higher in the list takes over. While a game is tracked, it also samples
-// CPU usage every second. The pause is between two checks for games. It never returns: Ctrl+C ends
+// CPU and RAM usage every second. The pause is between two checks for games. It never returns: Ctrl+C ends
 // the program. Tests pass their own platform, and end the loop by throwing an exception from it.
 [[noreturn]] void watchGames(const std::vector<std::string>& games, const Platform& platform, std::chrono::milliseconds pause,
                              std::ostream& out, std::ostream& err);

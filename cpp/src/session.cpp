@@ -3,6 +3,7 @@
 #include "clocks.h"
 #include "cpu_usage.h"
 #include "platform.h"
+#include "ram_usage.h"
 
 #include <chrono>
 #include <format>
@@ -54,12 +55,15 @@ void Session::update(std::ostream& out)
         return;
     }
 
-    const Sample sample{dueTime(now), measure(now)};
+    Sample sample{dueTime(now), measure(now), std::nullopt};
+    if (const std::optional<RamBytes> ram = platform_.readRam())
+        sample.ram = ramUsage(*ram);
     ++nextOffset_;
     samples_.push_back(sample);
 
-    const std::string usage = sample.cpu ? std::format("{:.1f}%", *sample.cpu) : "not available";
-    out << localTimeText(sample.time) << "  CPU " << usage << '\n' << std::flush;
+    const std::string cpu = sample.cpu ? std::format("{:.1f}%", *sample.cpu) : "not available";
+    const std::string ram = sample.ram ? std::format("{:.1f}% ({:.1f} GB)", sample.ram->percent, sample.ram->gb) : "not available";
+    out << localTimeText(sample.time) << "  CPU " << cpu << "  RAM " << ram << '\n' << std::flush;
 }
 
 // Returns the usage since the last measurement that worked, or nothing if there isn't one to

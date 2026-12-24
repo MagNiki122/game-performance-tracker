@@ -3,6 +3,7 @@
 #include "clocks.h"
 #include "cpu_usage.h"
 #include "platform.h"
+#include "ram_usage.h"
 
 #include <chrono>
 #include <iosfwd>
@@ -13,8 +14,9 @@ struct Sample
 {
     std::chrono::system_clock::time_point time; // When the sample was due.
     std::optional<double> cpu;                  // Percent, or nothing if the reading is missing.
+    std::optional<RamUsage> ram;                // Nothing if the reading is missing.
 };
-static_assert(sizeof(Sample) <= 32); // The memory limit for long sessions, F5 S8.
+static_assert(sizeof(Sample) <= 48); // The memory limit for long sessions, F6 S6.
 
 // The samples of one game, from when it was detected until it closed.
 // Sample N is due N seconds after the session was created, however late earlier samples were.

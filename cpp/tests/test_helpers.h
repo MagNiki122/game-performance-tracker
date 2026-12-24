@@ -24,3 +24,4 @@ void check(const std::string& name, bool ok, const Result& result);
 void runCpuUsageTests();
 void runGameListTests(const std::filesystem::path& folder);
 void runGameDetectionTests(const std::filesystem::path& folder);
+void runRamUsageTests();

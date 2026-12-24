@@ -4,6 +4,7 @@
 #include "cpu_usage.h"
 #include "game_detection.h"
 #include "platform.h"
+#include "ram_usage.h"
 #include "test_helpers.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,11 +29,14 @@ public:
     ProgramNames programs = std::vector<std::string>{}; // nullopt means Windows fails to list them.
     double load = 0;                                    // How busy the CPU is, from 0 to 1.
     bool cpuFails = false;
+    RamBytes ram{16ull << 30, 10ull << 30}; // 16 GB usable and 10 GB available, so 37.5% (6.0 GB) in use.
+    bool ramFails = false;
     Time listTakes{0};
     Time readTakes{0};
     bool countersReadFirst = false; // Whether a reading gets the counters as it starts, instead of as it ends.
     Time waitsOverrun{0};           // How much longer than asked every wait takes, as on a real PC.
-    std::vector<Time> readsStarted;
+    std::vector<Time> readsStarted; // CPU readings.
+    std::vector<Time> ramReadsStarted;
     std::vector<Time> checksStarted;
     std::vector<Time> checksEnded;
 
@@ -88,6 +93,12 @@ public:
                 return std::nullopt;
             return countersReadFirst ? atStart : cpu_;
         };
+        platform.readRam = [this]() -> std::optional<RamBytes> {
+            ramReadsStarted.push_back(steady_);
+            if (ramFails)
+                return std::nullopt;
+            return ram;
+        };
         platform.readClocks = [this] {
             Clocks clocks{};
             // The offsets make sure that nothing depends on the clocks starting at 0 or together.
@@ -124,3 +135,18 @@ private:
     CpuTimes cpu_{1'000'000'000, 5'000'000'000};
     std::multimap<Time, std::function<void()>> actions_;
 };
+
+// Runs the tracker's loop on a simulated PC until the test's end time, and returns its output.
+inline Result run(SimulatedPc& pc, const std::vector<std::string>& games = {"game.exe"})
+{
+    std::ostringstream out;
+    std::ostringstream err;
+    try
+    {
+        watchGames(games, pc.platform(), std::chrono::seconds(3), out, err);
+    }
+    catch (const EndOfTest&)
+    {
+    }
+    return {stillRunning, out.str(), err.str()};
+}
