@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`) and F3 (commit `5d66f81`) are finished on the laptop and "not tested" on the desktop. The user approved the F4 spec on 2026-12-23; it isn't built yet.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`) and F4 (commit `b260e89`) are finished on the laptop and "not tested" on the desktop. The F5 spec is a draft, waiting for the user's review.
 
 ## Goal
 
@@ -17,13 +17,13 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 | F5 | CPU usage | CPU usage is sampled repeatedly while the game runs | F4 |
 | F6 | RAM usage | Each sample also has RAM usage | F5 |
 | F7 | GPU usage | Each sample also has GPU usage | F5 |
-| F8 | Saved sessions | Samples are still there after the program closes. Depends on V-Q1 | F5, F6, F7 |
-| F9 | Session summary | A summary appears after the game closes | F4 to F7, and F8 if it is included |
+| F8 | Saved sessions | Samples are still there after the program closes | F5, F6, F7 |
+| F9 | Session summary | A summary appears after the game closes | F4 to F8 |
 | F10 | Clean stop | Stopping the tracker early ends it in a predictable way. Depends on V-Q2 | F4, F8, F9 |
 
 F6 and F7 don't depend on each other, so they can be swapped.
 
-The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, and the F4 spec is `docs/specs/game-close-detection.md`. Each later feature gets its own spec when its turn comes.
+The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, the F4 spec is `docs/specs/game-close-detection.md`, and the F5 spec is `docs/specs/cpu-usage.md`. Each later feature gets its own spec when its turn comes.
 
 **AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
 
@@ -48,25 +48,19 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-V-Q3, V-Q4, V-Q6, and all the F1, F2, F3 and F4 questions have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q1, V-Q3 to V-Q7, all the F1 to F4 questions, and F5-Q1 to F5-Q8 have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
-- **V-Q1 (before F5): Does "record" mean saved to disk?**
-  - Saved: you can look at sessions later, and F8 is needed.
-  - Kept in memory until the summary: F8 is dropped from V1, and the data is lost when the program closes.
+- **V-Q1 (before F5): Does "record" mean saved to disk?** Answered by the user on 2026-12-24: yes. Saving is built in F8, so F8 stays in V1.
 - **V-Q2 (before F8): Is a clean stop (F10) part of V1?** Your goal doesn't mention it; Python handles Ctrl+C (`src/gpl/main.py:42-44`).
   - Yes: stopping early is defined and tested.
   - No: V1 is smaller; what happens to a session in progress is not guaranteed.
 - **V-Q3 (before F2): Can the program use third-party libraries?** Answered by the user: only when the user approves each one. None is approved for F2.
 - **V-Q4 (before F3): How does the tracker run?** Answered by the user: they start it in a terminal, as with Python.
-- **V-Q5 (before F5): Does V1 include disk space?** Python records how full `C:` is (`src/gpl/main.py:20`); your goal lists only CPU, RAM and GPU.
-  - Yes: matches Python; needs one more small feature.
-  - No: V1 is smaller, and that data is no longer recorded.
+- **V-Q5 (before F5): Does V1 include disk space?** Answered by the user on 2026-12-24: no.
 - **V-Q6 (before F3): May the tracker require administrator rights?** Answered by the user: no.
-- **V-Q7 (before F5): Is there a limit on how much the tracker may slow the PC while you play?**
-  - A limit, such as a maximum CPU percentage and memory use: it can be tested; you need to choose the numbers.
-  - No limit: nothing to measure; a slowdown wouldn't fail any test.
+- **V-Q7 (before F5): Is there a limit on how much the tracker may slow the PC while you play?** Answered by the user on 2026-12-24: yes. At most 10 MB of private memory for a 10-hour session. At most 2% of one core, averaged over 10 minutes. The CPU limit is checked again at F7.
 
 ### F1: C++ project skeleton
 
@@ -135,33 +129,20 @@ The user approved the spec, `docs/specs/game-close-detection.md`, on 2026-12-23.
 
 ### F5: CPU usage
 
-- **F5-Q1: Whose CPU usage?**
-  - The whole PC: matches Python (`src/gpl/metrics.py:6`); includes other programs.
-  - The game only: shows the game's share; may be unavailable for some protected games.
-  - Both: the most information; more to record and show.
-- **F5-Q2: Which measure of CPU usage?**
-  - Share of time the CPU was busy: matches Python; can differ from Task Manager.
-  - The measure Task Manager uses, which also accounts for clock speed: easier to compare by eye; differs from Python and can go above 100% before it is capped.
-- **F5-Q3: What should a 0% reading become?** See finding 8.
-  - Stay 0%: records what was measured.
-  - Be replaced with the start-up reading: matches Python; can show a value from much earlier.
-- **F5-Q4: What should the first reading cover?** See finding 9.
-  - Everything since the previous reading: matches Python; includes time before the game.
-  - Only time since the game was detected: the first value arrives one interval later.
-- **F5-Q5: How often should it sample?** See finding 10.
-  - A 1-second pause after each sample: matches Python; the gap grows with the work done.
-  - Every 1 second by the clock: even spacing; needs a rule for late samples.
-  - Another interval: shorter gives more detail, more data and more work.
-- **F5-Q6: Should readings be shown live?** Python prints 8 lines per sample (`src/gpl/metrics.py:56-64`).
-  - Yes, like Python; or yes, in a shorter form: you can see it working.
-  - No: only the summary is shown; harder to tell that it is recording.
-- **F5-Q7: What happens if a reading fails?** This also applies to F6. Python would stop.
-  - Record that value as missing and carry on: the session continues with a gap.
-  - End the session with an error: no gaps; the rest is lost.
-- **F5-Q8: How close must readings be to an independent tool to pass?** This also applies to F6 and F7. QA needs a tolerance.
-  - A tight tolerance, such as 2 percentage points: catches small errors; normal timing differences may fail it.
-  - A loose tolerance, such as 10 percentage points: rarely fails by chance; can miss real errors.
-  - Another number.
+The spec, `docs/specs/cpu-usage.md`, is a draft and calls these Q1 to Q8. It stays a draft until the sleep test is done. The user's answers, accepted on 2026-12-24:
+
+- **F5-Q1 Whose CPU usage:** the whole PC's, like Python. The usual way to measure only the game needs a handle to it, which `CLAUDE.md` forbids.
+- **F5-Q2 Measure:** the share of time the CPU was busy, like Python. It can differ from Task Manager.
+- **F5-Q3 A true 0% reading:** stays 0%.
+- **F5-Q4 First reading:** covers only time since the game was detected, so it arrives one second later.
+- **F5-Q5 How often:** every second by the clock. A late sample is skipped, with no rushing to catch up.
+- **F5-Q6 Live readings:** yes, one short line per sample.
+- **F5-Q7 A failed reading:** recorded as missing, and the session carries on. Also applies to F6.
+- **F5-Q8 Accuracy:** within 5 percentage points of an independent tool, averaged over 30 seconds of steady load. Also applies to F6 and F7.
+
+The user was also told that the tracker still looks for games every 3 seconds, so a session can include up to about 3 seconds after the game closes.
+
+**Design:** one loop, chosen by the user on 2026-12-24 (`docs/designs/cpu-sampling.md`).
 
 ### F6: RAM usage
 
@@ -169,7 +150,10 @@ The user approved the spec, `docs/specs/game-close-detection.md`, on 2026-12-23.
   - Total installed: matches Python; never changes.
   - Amount in use: changes as you play; differs from Python.
   - Both.
-- **F6-Q2: Whose RAM usage?** The whole PC (matches Python), the game only, or both? The effects are the same as in F5-Q1.
+- **F6-Q2: Whose RAM usage?**
+  - The whole PC: matches Python; includes other programs.
+  - The game only: shows the game's share; may be unavailable for some protected games.
+  - Both: the most information; more to record and show.
 - **F6-Q3: Which unit?** Python divides by 1024³, rounds to 1 decimal and labels it "gb" (`src/gpl/metrics.py:24`, `src/gpl/metrics.py:60`).
   - The same, labeled GB: matches Python and Windows.
   - The same number, labeled GiB: technically exact; less familiar.
@@ -206,7 +190,7 @@ The user approved the spec, `docs/specs/game-close-detection.md`, on 2026-12-23.
 
 ### F8: Saved sessions
 
-Needed only if V-Q1 is "saved".
+Part of V1, because sessions are saved to disk (V-Q1).
 
 - **F8-Q1: How should data be stored?**
   - A SQLite database: matches Python; can be searched; needs the SQLite library (V-Q3).
