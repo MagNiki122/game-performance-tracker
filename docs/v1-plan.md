@@ -23,7 +23,7 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 
 F6 and F7 don't depend on each other, so they can be swapped.
 
-The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, the F4 spec is `docs/specs/game-close-detection.md`, and the F5 spec is `docs/specs/cpu-usage.md`. Each later feature gets its own spec when its turn comes.
+The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, the F4 spec is `docs/specs/game-close-detection.md`, the F5 spec is `docs/specs/cpu-usage.md`, and the F6 spec is `docs/specs/ram-usage.md`. Each later feature gets its own spec when its turn comes.
 
 **AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
 
@@ -48,7 +48,7 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-V-Q1, V-Q3 to V-Q7, all the F1 to F4 questions, and F5-Q1 to F5-Q8 have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q1, V-Q3 to V-Q7, all the F1 to F4 questions, F5-Q1 to F5-Q8, and F6-Q1 to F6-Q3 have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
@@ -138,7 +138,7 @@ The user approved the spec, `docs/specs/cpu-usage.md`, on 2026-12-24, after the 
 - **F5-Q5 How often:** every second by the clock. A late sample is skipped, with no rushing to catch up.
 - **F5-Q6 Live readings:** yes, one short line per sample.
 - **F5-Q7 A failed reading:** recorded as missing, and the session carries on. Also applies to F6.
-- **F5-Q8 Accuracy:** within 5 percentage points of an independent tool, averaged over 30 seconds of steady load. Also applies to F6 and F7.
+- **F5-Q8 Accuracy:** within 5 percentage points of an independent tool, averaged over 30 seconds of steady load. Also applies to F7. F6 has a tighter limit.
 
 The user was also told that the tracker still looks for games every 3 seconds, so a session can include up to about 3 seconds after the game closes.
 
@@ -146,17 +146,16 @@ The user was also told that the tracker still looks for games every 3 seconds, s
 
 ### F6: RAM usage
 
-- **F6-Q1: What should the GB figure be?** See finding 7.
-  - Total installed: matches Python; never changes.
-  - Amount in use: changes as you play; differs from Python.
-  - Both.
-- **F6-Q2: Whose RAM usage?**
-  - The whole PC: matches Python; includes other programs.
-  - The game only: shows the game's share; may be unavailable for some protected games.
-  - Both: the most information; more to record and show.
-- **F6-Q3: Which unit?** Python divides by 1024³, rounds to 1 decimal and labels it "gb" (`src/gpl/metrics.py:24`, `src/gpl/metrics.py:60`).
-  - The same, labeled GB: matches Python and Windows.
-  - The same number, labeled GiB: technically exact; less familiar.
+The user approved the spec, `docs/specs/ram-usage.md`, on 2026-12-24. No questions are open. The user's answers:
+
+- **F6-Q1 GB figure:** the amount in use, unlike Python, which gives the total installed (finding 7). It is shown with the percentage, such as `RAM 41.2% (13.1 GB)`.
+- **F6-Q2 Whose RAM usage:** the whole PC's, like Python.
+- **F6-Q3 Unit:** the same as Python (divided by 1024³, rounded to 1 decimal), labeled GB.
+- **When it is read:** at the same moment as the CPU reading.
+- **A failed reading:** the line shows `RAM not available`, and the value is kept as missing, never 0. This follows F5-Q7.
+- **Accuracy:** the percentage within 1 percentage point of Windows' own figure, and the GB within 1% of usable RAM, because RAM is a steady level.
+- **Memory per sample:** at most 48 bytes, replacing the 32 in F5's S8.
+- **Design:** no architect is needed, because F6 uses F5's loop.
 
 ### F7: GPU usage
 
