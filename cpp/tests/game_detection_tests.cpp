@@ -3,6 +3,8 @@
 // The stand-in games are copies of this test program with other names. They are not real games.
 
 #include "game_detection.h"
+#include "platform.h"
+#include "simulated_pc.h"
 #include "test_helpers.h"
 #include "tracker.h"
 
@@ -10,6 +12,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -75,13 +78,45 @@ std::string detected(const std::string& game)
     return "Game Detected: " + game + "\n";
 }
 
+// Whether this is a complete CPU line, such as "21:15:03  CPU 23.4%". '0' in the pattern means any digit.
+bool isCpuLine(const std::string& line)
+{
+    const auto matches = [](std::string text, const std::string& pattern) {
+        for (char& character : text)
+        {
+            if (character >= '0' && character <= '9')
+                character = '0';
+        }
+        return text == pattern;
+    };
+    const std::string start = "00:00:00  CPU ";
+    return matches(line, start + "0.0%") || matches(line, start + "00.0%") || matches(line, start + "000.0%")
+        || matches(line, start + "not available");
+}
+
+// Removes the CPU lines (F5), so that a test can check the other messages.
+std::string withoutCpuLines(const std::string& text)
+{
+    std::istringstream lines(text);
+    std::string result;
+    for (std::string line; std::getline(lines, line);)
+    {
+        if (!isCpuLine(line))
+            result += line + '\n';
+    }
+    return result;
+}
+
 // Fakes what is running: each check gets the next entry, and nullopt means Windows failed.
+// The checks are 1 ms apart on a simulated clock, so no CPU sample is ever due.
 // The expected output leaves out the first waiting line, which is always there.
 void expectOutput(const std::string& name, const std::vector<std::string>& games, const std::vector<ProgramNames>& checks,
                   const std::string& expected, int expectedWarnings = 0)
 {
     std::size_t next = 0;
-    const auto listPrograms = [&] {
+    SimulatedPc pc;
+    Platform platform = pc.platform();
+    platform.listPrograms = [&] {
         if (next == checks.size())
             throw EndOfTest();
         return checks[next++];
@@ -91,7 +126,7 @@ void expectOutput(const std::string& name, const std::vector<std::string>& games
     std::ostringstream err;
     try
     {
-        watchGames(games, listPrograms, 1ms, out, err);
+        watchGames(games, platform, 1ms, out, err);
     }
     catch (const EndOfTest&)
     {
@@ -146,8 +181,8 @@ void testClosing()
                  detected("high.exe"), 1);
 }
 
-// Remembers what had been written at the last flush, and when. Text that isn't flushed could
-// stay invisible to the user until later.
+// Remembers what had been written at the last flush, and when, leaving out CPU lines. Text that
+// isn't flushed could stay invisible to the user until later.
 class FlushRecorder : public std::stringbuf
 {
 public:
@@ -157,9 +192,9 @@ public:
 protected:
     int sync() override
     {
-        if (flushed != str())
+        if (const std::string text = withoutCpuLines(str()); flushed != text)
         {
-            flushed = str();
+            flushed = text;
             time = Clock::now();
         }
         return 0;
@@ -200,7 +235,8 @@ void testStandIns(const fs::path& folder)
     std::vector<Clock::time_point> changed; // When each step's change was made.
     Clock::time_point previousCheckEnded;
 
-    const auto listPrograms = [&] {
+    Platform platform;
+    platform.listPrograms = [&] {
         if (checks == 0)
         {
             check("F3 S1, S8: after a warning, the waiting line is shown before the first check",
@@ -238,7 +274,7 @@ void testStandIns(const fs::path& folder)
     int exitCode = stillRunning;
     try
     {
-        exitCode = runTracker(file, out, err, listPrograms);
+        exitCode = runTracker(file, out, err, platform);
     }
     catch (const EndOfTest&)
     {
@@ -247,6 +283,12 @@ void testStandIns(const fs::path& folder)
     // Without this, a tracker that stopped early would skip the checks above without a FAIL.
     check("F4 S1: the tracker keeps running through every step", allStepsRan,
           {exitCode, recorder.str(), err.str()});
+
+    // A game is tracked for about 9 seconds, in three sessions of about 3 seconds each.
+    const std::string all = recorder.str();
+    const auto lineCount = [](const std::string& text) { return std::count(text.begin(), text.end(), '\n'); };
+    const auto cpuLines = lineCount(all) - lineCount(withoutCpuLines(all));
+    check("F5 S1: CPU lines appear while a stand-in game is tracked", cpuLines >= 6 && cpuLines <= 9, {exitCode, all, err.str()});
 }
 
 void testAlreadyRunning(const fs::path& folder)
@@ -257,7 +299,8 @@ void testAlreadyRunning(const fs::path& folder)
     const StandIn highGame(folder, high);
 
     bool checked = false;
-    const auto listPrograms = [&] {
+    Platform platform;
+    platform.listPrograms = [&] {
         if (checked)
             throw EndOfTest();
         checked = true;
@@ -267,7 +310,7 @@ void testAlreadyRunning(const fs::path& folder)
     std::ostringstream err;
     try
     {
-        watchGames({high, low}, listPrograms, 1ms, out, err);
+        watchGames({high, low}, platform, 1ms, out, err);
     }
     catch (const EndOfTest&)
     {

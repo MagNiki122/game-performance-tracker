@@ -94,6 +94,21 @@ It checks every 3 seconds. A game that is already running counts too. When it fi
 Game Detected: marvel-Win64-Shipping.exe
 ```
 
+While the game runs, it prints the whole PC's CPU usage every second:
+
+```
+21:15:03  CPU 23.4%
+21:15:04  CPU 25.1%
+```
+
+- **The time** is when the reading was due, in your PC's time zone. The first line comes one second after the game is found.
+- **Gaps:** if the PC is too busy to take a reading within half a second, that line is skipped, and the next one covers the gap. The time also jumps if the PC sleeps or its clock is changed.
+- **`CPU not available`** means that there is no reading for that second. Windows couldn't provide it, or the PC has just woken from sleep. The tracker keeps trying every second.
+- **Task Manager can show a different number.** The tracker shows how much of the time the processor was busy. Task Manager also takes the processor's speed into account, and updates at different moments.
+- **On a PC with more than 64 logical processors,** the readings may be wrong.
+
+The readings aren't saved yet, so they are gone when the game closes or you stop the tracker. Because the tracker looks for games every 3 seconds, a few CPU lines can appear after the game has closed.
+
 When you close the game, it says so and waits for the next one:
 
 ```
@@ -103,7 +118,7 @@ Waiting For Game...
 
 If a game higher in your list starts while a lower one is tracked, the tracker switches to it and prints only a new `Game Detected:` line. It ignores games lower in the list.
 
-If a game closes and starts again before the next check, the tracker can't see that, so it prints nothing.
+If a game closes and starts again before the next check, the tracker can't see that. The session continues, and so do the CPU lines.
 
 To stop the tracker, press Ctrl+C. It doesn't stop by itself, unless it can't use the game list.
 

@@ -1,6 +1,6 @@
 # F5: CPU usage
 
-**Status:** Approved by the user, 2026-12-24, including the details to check.
+**Status:** Approved by the user, 2026-12-24, including the details to check. S8, S10 and E4 were clarified after testing, with the user's approval, on the same day.
 
 ## Goal
 
@@ -20,9 +20,9 @@ While a game is tracked, the tracker reads the whole PC's CPU usage every second
 - **S5:** No reading covers time before its session's `Game Detected: `, including after a switch.
 - **S6:** A 0% reading shows `CPU 0.0%`.
 - **S7:** Over 30 seconds of steady load, the average is within 5 percentage points of Windows' `% Processor Time` counter.
-- **S8:** Each session keeps every sample's time and CPU value (or "missing"), in at most 32 bytes: about 0.1 MB an hour.
+- **S8:** Each session keeps every sample's time and CPU value (or "missing"), in at most 32 bytes: about 0.1 MB an hour. Memory reserved for later samples doesn't count towards the 32 bytes, but does count towards S11.
 - **S9:** No CPU lines appear while waiting for a game.
-- **S10:** Each game check starts 3 seconds after the last one ended, as today, and F4's 4-second and 1-second (Ctrl+C) limits still hold.
+- **S10:** Each game check starts 3 seconds after the last one ended, as today (a check that finds a game ends after the session's starting measurement), and F4's 4-second and 1-second (Ctrl+C) limits still hold.
 - **S11:** The tracker uses at most 10 MB of private memory, including the samples of a 10-hour session. It uses at most 2% of one core, averaged over 10 minutes. Check this again when RAM (F6) and GPU (F7) readings are added.
 - **S12:** Automated tests with simulated readings cover S1 to S3, S5, S6, S8, S9 and E1 to E5.
 - **S13:** `docs/building.md` covers the CPU line, gaps, missing readings and Task Manager differences.
@@ -33,7 +33,7 @@ While a game is tracked, the tracker reads the whole PC's CPU usage every second
 - **E1:** A reading fails: the line shows `CPU not available`, the value is missing, and the session continues. Repeated failures show the same line each time.
 - **E2:** After a failed or skipped reading, the next covers the time since the last good one.
 - **E3:** The starting measurement fails: samples are missing until two measurements have worked.
-- **E4:** The PC sleeps: the session continues if the game still runs. Measuring starts afresh on waking, so no reading covers the sleep (unlike E2). Samples keep their original schedule from S2.
+- **E4:** The PC sleeps: the session continues if the game still runs. Measuring starts afresh on waking, so no reading covers the sleep (unlike E2). Samples keep their original schedule from S2. Sleeps shorter than 1 second may not be noticed, so a reading can cover one. If the PC falls asleep during a reading, the sample after it can be missing too.
 - **E5:** Windows can't provide the running programs: CPU samples continue.
 
 ## Design

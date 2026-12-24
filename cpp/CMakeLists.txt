@@ -14,8 +14,11 @@ add_compile_options(/W4)
 
 # Everything except main.cpp, so that the program and its tests use the same code.
 add_library(tracker-code STATIC
+    src/clocks.cpp
+    src/cpu_usage.cpp
     src/game_detection.cpp
     src/game_list.cpp
+    src/session.cpp
     src/text.cpp
     src/tracker.cpp
 )
@@ -39,6 +42,7 @@ add_dependencies(game-performance-tracker copy-game-list)
 # The automated tests: one program that runs them all.
 add_executable(tracker-tests
     tests/tests_main.cpp
+    tests/cpu_usage_tests.cpp
     tests/game_detection_tests.cpp
     tests/game_list_tests.cpp
 )

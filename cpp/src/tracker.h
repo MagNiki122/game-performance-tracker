@@ -1,9 +1,8 @@
 #pragma once
 
-#include "game_detection.h"
+#include "platform.h"
 
 #include <filesystem>
-#include <functional>
 #include <iosfwd>
 #include <string_view>
 
@@ -12,6 +11,6 @@ inline constexpr std::string_view titleLine = "Game Performance Tracker\n";
 
 // Runs the tracker with the given game list. It returns an exit code only if the list can't be
 // used. Otherwise it watches for games until Ctrl+C ends the program.
-// Results go to out; warnings and errors go to err. Tests can pass their own list of programs.
+// Results go to out; warnings and errors go to err. Tests can pass their own platform.
 int runTracker(const std::filesystem::path& gameListFile, std::ostream& out, std::ostream& err,
-               const std::function<ProgramNames()>& listPrograms = listRunningPrograms);
+               const Platform& platform = {});

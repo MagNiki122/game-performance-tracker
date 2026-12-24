@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-// Tests throw this from their list of programs to end the tracker, which otherwise runs until Ctrl+C.
+// Tests throw this from their platform to end the tracker, which otherwise runs until Ctrl+C.
 struct EndOfTest
 {
 };
@@ -21,5 +21,6 @@ struct Result
 // Counts and prints one test. The result is shown only if the test failed.
 void check(const std::string& name, bool ok, const Result& result);
 
+void runCpuUsageTests();
 void runGameListTests(const std::filesystem::path& folder);
 void runGameDetectionTests(const std::filesystem::path& folder);

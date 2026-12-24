@@ -3,6 +3,7 @@
 // docs/specs/game-list.md.
 
 #include "game_detection.h"
+#include "platform.h"
 #include "test_helpers.h"
 #include "tracker.h"
 
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <initializer_list>
 #include <ios>
 #include <sstream>
 #include <stdexcept>
@@ -31,13 +33,14 @@ const std::string title = "Game Performance Tracker\n";
 // Runs the tracker until it has loaded the list and checks for games for the first time.
 Result run(const fs::path& file)
 {
-    const auto listPrograms = []() -> ProgramNames { throw EndOfTest(); };
+    Platform platform;
+    platform.listPrograms = []() -> ProgramNames { throw EndOfTest(); };
     std::ostringstream out;
     std::ostringstream err;
     int exitCode = stillRunning;
     try
     {
-        exitCode = runTracker(file, out, err, listPrograms);
+        exitCode = runTracker(file, out, err, platform);
     }
     catch (const EndOfTest&)
     {

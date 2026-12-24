@@ -1,5 +1,8 @@
 #include "game_detection.h"
 
+#include "clocks.h"
+#include "platform.h"
+#include "session.h"
 #include "text.h"
 #include "windows_handle.h"
 
@@ -9,12 +12,11 @@
 
 #include <tlhelp32.h>
 
+#include <algorithm>
 #include <chrono>
-#include <functional>
 #include <optional>
 #include <ostream>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace
@@ -68,23 +70,25 @@ ProgramNames listRunningPrograms()
     return names;
 }
 
-void watchGames(const std::vector<std::string>& games, const std::function<ProgramNames()>& listPrograms,
-                std::chrono::milliseconds pause, std::ostream& out, std::ostream& err)
+void watchGames(const std::vector<std::string>& games, const Platform& platform, std::chrono::milliseconds pause,
+                std::ostream& out, std::ostream& err)
 {
     // Everything is flushed so that it appears at once, even when it goes to a file.
     out << "Waiting For Game...\n" << std::flush;
 
     std::optional<std::string> tracked; // The game that was found, or nothing while waiting.
+    std::optional<Session> session;     // The tracked game's samples. Exists only while a game is tracked.
     bool warned = false;
-    for (;;)
-    {
-        const ProgramNames programs = listPrograms();
+
+    const auto checkGames = [&] {
+        const ProgramNames programs = platform.listPrograms();
         if (programs)
         {
             if (tracked && !findProgram(*tracked, *programs))
             {
                 out << "Application Closed\nWaiting For Game...\n" << std::flush;
                 tracked.reset();
+                session.reset();
             }
 
             // If the tracked game is still running, a different result here can only be a game higher in the list.
@@ -93,6 +97,7 @@ void watchGames(const std::vector<std::string>& games, const std::function<Progr
             {
                 out << "Game Detected: " << *highest << '\n' << std::flush;
                 tracked = highest;
+                session.emplace(platform); // After printing, so that no reading covers the time before it.
             }
         }
         else if (!warned)
@@ -101,6 +106,24 @@ void watchGames(const std::vector<std::string>& games, const std::function<Progr
             err << "Warning: Windows couldn't provide the list of running programs. The tracker will keep trying.\n" << std::flush;
             warned = true;
         }
-        std::this_thread::sleep_for(pause);
+    };
+
+    std::chrono::steady_clock::time_point nextCheck = platform.readClocks().steady;
+    for (;;)
+    {
+        // The sample goes first if both are due, because a check can be slow.
+        if (session)
+            session->update(out);
+
+        if (platform.readClocks().steady >= nextCheck)
+        {
+            checkGames();
+            nextCheck = platform.readClocks().steady + pause;
+        }
+
+        const auto next = session ? std::min(nextCheck, session->nextDue()) : nextCheck;
+        const auto now = platform.readClocks().steady;
+        if (next > now)
+            platform.wait(next - now);
     }
 }
