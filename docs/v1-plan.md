@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`), F4 (commit `b260e89`) and F5 (commit `2ec5141`) are finished on the laptop and "not tested" on the desktop.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`), F4 (commit `b260e89`), F5 (commit `2ec5141`) and F6 (commit `a6efb00`) are finished on the laptop and "not tested" on the desktop.
 
 ## Goal
 
@@ -16,16 +16,16 @@ In the user's words: "V1 is done when I can start a game, have the tracker detec
 | F4 | Game close detection | The program notices when the game has closed | F3 |
 | F5 | CPU usage | CPU usage is sampled repeatedly while the game runs | F4 |
 | F6 | RAM usage | Each sample also has RAM usage | F5 |
-| F7 | GPU usage | Each sample also has GPU usage | F5 |
-| F8 | Saved sessions | Samples are still there after the program closes | F5, F6, F7 |
-| F9 | Session summary | A summary appears after the game closes | F4 to F8 |
-| F10 | Clean stop | Stopping the tracker early ends it in a predictable way. Depends on V-Q2 | F4, F8, F9 |
+| F8 | Saved sessions | Samples are still there after the program closes, with a place for GPU usage | F5, F6 |
+| F9 | Session summary | A summary appears after the game closes | F4 to F6, F8 |
+| F10 | Clean stop | Stopping the tracker early ends it in a predictable way | F4, F8, F9 |
+| F7 | GPU usage | Each sample also has GPU usage, which is saved and shown in the summary | F5, F8, F9 |
 
-F6 and F7 don't depend on each other, so they can be swapped.
+The user changed the order on 2026-12-24: after F6 come F8, F9 and F10, with F7 last, because they aren't at their desktop. The features keep their IDs. Saved sessions have a place for GPU usage from the start (F8), marked as missing until F7 is built.
 
 The F1 spec is `docs/specs/cpp-project-skeleton.md`, the F2 spec is `docs/specs/game-list.md`, the F3 spec is `docs/specs/game-detection.md`, the F4 spec is `docs/specs/game-close-detection.md`, the F5 spec is `docs/specs/cpu-usage.md`, and the F6 spec is `docs/specs/ram-usage.md`. Each later feature gets its own spec when its turn comes.
 
-**AMD desktop GPU:** F7 needs it, and so do the GPU parts of F8 and F9. On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
+**AMD desktop GPU:** F7 needs it, including saving real GPU values (F8) and showing them in the summary (F9). On the laptop these must be marked "not tested". Simulated data or the laptop's own GPU doesn't count.
 
 **Real games:** the user won't run the tracker with Marvel Rivals until they have checked its rules. Until then, detecting a real game (F3) and noticing that it closed (F4) stay "not tested". Stand-in programs count as simulated.
 
@@ -48,15 +48,13 @@ These come from reading the code, not running it. Statements about how `psutil` 
 
 ## Open questions
 
-V-Q1, V-Q3 to V-Q7, all the F1 to F4 questions, F5-Q1 to F5-Q8, and F6-Q1 to F6-Q3 have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
+V-Q1 to V-Q7, all the F1 to F4 questions, F5-Q1 to F5-Q8, F6-Q1 to F6-Q3, and F8-Q1 to F8-Q8 have been answered. Each of the others needs an answer before the feature named in its ID is specified, or at the point stated for the V questions.
 
 ### Whole version
 
 - **V-Q1 (before F5): Does "record" mean saved to disk?** Answered by the user on 2026-12-24: yes. Saving is built in F8, so F8 stays in V1.
-- **V-Q2 (before F8): Is a clean stop (F10) part of V1?** Your goal doesn't mention it; Python handles Ctrl+C (`src/gpl/main.py:42-44`).
-  - Yes: stopping early is defined and tested.
-  - No: V1 is smaller; what happens to a session in progress is not guaranteed.
-- **V-Q3 (before F2): Can the program use third-party libraries?** Answered by the user: only when the user approves each one. None is approved for F2.
+- **V-Q2 (before F8): Is a clean stop (F10) part of V1?** Yes: on 2026-12-24 the user put F10 in the build order, after F9.
+- **V-Q3 (before F2): Can the program use third-party libraries?** Answered by the user: only when the user approves each one. None is approved for F2. The SQLite built into Windows is approved for F8 (2026-12-24).
 - **V-Q4 (before F3): How does the tracker run?** Answered by the user: they start it in a terminal, as with Python.
 - **V-Q5 (before F5): Does V1 include disk space?** Answered by the user on 2026-12-24: no.
 - **V-Q6 (before F3): May the tracker require administrator rights?** Answered by the user: no.
@@ -191,34 +189,19 @@ The user approved the spec, `docs/specs/ram-usage.md`, on 2026-12-24. No questio
 
 Part of V1, because sessions are saved to disk (V-Q1).
 
-- **F8-Q1: How should data be stored?**
-  - A SQLite database: matches Python; can be searched; needs the SQLite library (V-Q3).
-  - CSV files: open in Excel, no library; harder to search. An earlier Python version used CSV and removed it (commit `dd30b20`).
-- **F8-Q2: Where should it be stored?**
-  - Next to the program: matches Python (`src/gpl/main.py:9-10`); may be read-only in some folders.
-  - In your Windows user data folder: always writable; harder to find.
-  - In a folder you choose in a setting.
-- **F8-Q3: What happens to data in an existing Python `session.db`?**
-  - Leave it and start a new file: nothing is at risk; old data stays separate.
-  - Copy it into the new storage: everything in one place; old rows have no date or game name.
-  - Keep adding to the same file: limits changes to how data is stored.
-- **F8-Q4: What should be saved to identify a session?** See finding 3.
-  - The same as Python: sessions still can't be told apart.
-  - Game name, session number, and full date and time: sessions can be listed and compared. Local time is easy to read but jumps when the clocks change; UTC doesn't jump but must be converted for display.
-- **F8-Q5: How often should data be written?**
-  - After every sample: matches Python (`src/gpl/database.py:36`); a crash loses at most the current sample; writes to disk constantly.
-  - In groups: fewer writes; a crash loses the latest group.
-  - When the game closes: no writes during play; a crash loses the session.
-- **F8-Q6: What happens if saving fails, for example because the file is locked or the disk is full?** Python stops.
-  - Stop with a message: you know at once; the rest of the session is lost.
-  - Keep recording in memory and retry: may save everything; you need to be told if it never works.
-  - Warn and carry on without saving: you still get a summary; that data isn't kept.
-- **F8-Q7: How long is data kept?**
-  - Forever: matches Python; the file keeps growing.
-  - For a set time or number of sessions: limits the size; older sessions are deleted.
-- **F8-Q8: Should there be an empty place for temperature now?** Python has one (`src/gpl/database.py:23`).
-  - Yes: no storage change for it later; unused in V1.
-  - No: only V1 data; storage has to change when temperature is added.
+Decided by the user on 2026-12-24: saved sessions have a place for GPU usage from the start. It is marked as missing, never 0, until F7 is built.
+
+No questions are open. The user's other answers, on 2026-12-24:
+
+- **F8-Q1 Storage:** a SQLite database, using the SQLite built into Windows, which the user approved as a library (V-Q3).
+- **F8-Q2 Place:** the user's Windows data folder, `%LOCALAPPDATA%\Game Performance Tracker`.
+- **F8-Q3 Python's `session.db`:** leave it alone and start a new file.
+- **F8-Q4 What identifies a session:** a session number, the game name, and the full start and end date and time. Times are stored in UTC and shown in local time.
+- **F8-Q5 How often to write:** every 10 seconds, and when the game closes.
+- **F8-Q6 Saving fails:** warn once, keep the samples in memory and keep retrying. Say so if they still aren't saved when the game closes.
+- **F8-Q7 How long data is kept:** forever, with no automatic deletion.
+- **F8-Q8 A place for temperature now:** no.
+- **The tracker or PC stops suddenly:** the session's end time stays empty, and the last saved sample counts as its end.
 
 ### F9: Session summary
 
@@ -241,7 +224,7 @@ Python has no summary, so there is nothing to match.
 
 ### F10: Clean stop
 
-Needed only if V-Q2 is "yes".
+Part of V1 (V-Q2).
 
 - **F10-Q1: What happens if you stop the tracker while a game is running?** Python prints "Ending Program" with no summary (`src/gpl/main.py:42-44`).
   - The same as Python: stops at once; no summary.
@@ -249,7 +232,7 @@ Needed only if V-Q2 is "yes".
 - **F10-Q2: Which ways of stopping must be handled?**
   - Ctrl+C only: matches Python.
   - Also closing the window, signing out and shutting down: covers more; Windows allows only a short time to finish.
-- **F10-Q3: What happens to a session cut off by a crash or power loss?**
+- **F10-Q3: What happens to a session cut off by a crash or power loss?** Partly answered in F8: its end time stays empty, and the last saved sample counts as its end.
   - Leave it as it is: simple; it may look like a normal, shorter session.
   - Mark it as incomplete at the next start: you can tell; one more check at start-up.
 - **F10-Q4: What happens if a second copy of the tracker is started?**
