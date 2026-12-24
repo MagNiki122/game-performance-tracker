@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`) and F4 (commit `b260e89`) are finished on the laptop and "not tested" on the desktop. The user approved the F5 spec on 2026-12-24; it isn't built yet.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`), F4 (commit `b260e89`) and F5 (commit `2ec5141`) are finished on the laptop and "not tested" on the desktop.
 
 ## Goal
 
