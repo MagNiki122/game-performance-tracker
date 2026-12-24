@@ -1,6 +1,6 @@
 # Version 1 plan
 
-**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`) and F4 (commit `b260e89`) are finished on the laptop and "not tested" on the desktop. The F5 spec is a draft, waiting for the user's review.
+**Status:** Draft, waiting for the user's review. F1 (commit `27a094f`), F2 (commit `7fdbbc5`), F3 (commit `5d66f81`) and F4 (commit `b260e89`) are finished on the laptop and "not tested" on the desktop. The user approved the F5 spec on 2026-12-24; it isn't built yet.
 
 ## Goal
 
@@ -129,7 +129,7 @@ The user approved the spec, `docs/specs/game-close-detection.md`, on 2026-12-23.
 
 ### F5: CPU usage
 
-The spec, `docs/specs/cpu-usage.md`, is a draft and calls these Q1 to Q8. It stays a draft until the sleep test is done. The user's answers, accepted on 2026-12-24:
+The user approved the spec, `docs/specs/cpu-usage.md`, on 2026-12-24, after the sleep test. The user's answers:
 
 - **F5-Q1 Whose CPU usage:** the whole PC's, like Python. The usual way to measure only the game needs a handle to it, which `CLAUDE.md` forbids.
 - **F5-Q2 Measure:** the share of time the CPU was busy, like Python. It can differ from Task Manager.

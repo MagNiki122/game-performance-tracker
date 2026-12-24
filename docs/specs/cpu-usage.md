@@ -1,6 +1,6 @@
 # F5: CPU usage
 
-**Status:** Draft until the sleep test is done (see Open questions).
+**Status:** Approved by the user, 2026-12-24, including the details to check.
 
 ## Goal
 
@@ -60,6 +60,6 @@ No criterion needs the AMD desktop GPU. The desktop, a real game and a real slee
 
 ## Open questions
 
-- **Sleep test (not done yet):** do Windows' clocks show that this laptop slept? E4 relies on it.
+None. The sleep test showed that Windows' clocks reveal a sleep on this laptop, which E4 relies on (`docs/designs/cpu-sampling.md`).
 
 The user's other answers are in `docs/v1-plan.md`.

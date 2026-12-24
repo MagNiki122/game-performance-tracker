@@ -2,7 +2,7 @@
 
 **Decision: A, one loop.** Chosen by the user on 2026-12-24.
 
-For `docs/specs/cpu-usage.md` (draft). The tracker's own use will have a limit. That doesn't change the ranking, because both designs do almost the same work.
+For `docs/specs/cpu-usage.md`. The tracker's own use will have a limit. That doesn't change the ranking, because both designs do almost the same work.
 
 ## The same in both
 
@@ -60,7 +60,8 @@ A session can end or switch during a reading. The sampler must confirm, under th
 
 - One loop is fast enough: the slowest reading and check together would take 0.67 seconds.
 - Under load, a reading mostly waits. The program used at most about 6 ms of CPU time per reading.
-- **Not tested:** plugged in, printing to a terminal, the desktop, and whether the clocks show a real sleep (`timing.exe sleep 90`).
+- **Sleep test:** the user put the laptop to sleep for about 2 minutes (not timed exactly), and `timing.exe sleep 90` reported 142.0 seconds. The clocks do show a sleep.
+- **Not tested:** plugged in, printing to a terminal, the desktop, and the tracker itself during a real sleep.
 - **Before F7:** time GPU readings on the AMD desktop. Until then: "not tested".
 
 ## When each is the best choice
