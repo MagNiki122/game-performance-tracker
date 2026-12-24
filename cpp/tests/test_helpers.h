@@ -3,6 +3,14 @@
 #include <filesystem>
 #include <string>
 
+// Tests throw this from their list of programs to end the tracker, which otherwise runs until Ctrl+C.
+struct EndOfTest
+{
+};
+
+// The exit code in a Result when the tracker was still running at the end of the test.
+inline constexpr int stillRunning = -1;
+
 struct Result
 {
     int exitCode;

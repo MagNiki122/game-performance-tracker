@@ -1,10 +1,10 @@
-// Automated tests for game detection. IDs such as S3 are rules in docs/specs/game-detection.md.
+// Automated tests for finding games and noticing that they closed. IDs such as F3 S5 are rules in
+// docs/specs/game-detection.md (F3) and docs/specs/game-close-detection.md (F4).
 // The stand-in games are copies of this test program with other names. They are not real games.
 
 #include "game_detection.h"
 #include "test_helpers.h"
 #include "tracker.h"
-#include "windows_handle.h"
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -12,7 +12,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -22,7 +21,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -67,179 +65,223 @@ private:
     PROCESS_INFORMATION process_{};
 };
 
-// The real list of programs, but it gives up after 4 checks so that a failing test can't wait forever.
-std::function<ProgramNames()> realProgramsWithLimit()
+using Names = std::vector<std::string>;
+
+const std::string waiting = "Waiting For Game...\n";
+const std::string closed = "Application Closed\n" + waiting;
+
+std::string detected(const std::string& game)
 {
-    return [checks = 0]() mutable {
-        if (++checks > 4)
-            throw std::runtime_error("the stand-in game was never found");
-        return listRunningPrograms();
-    };
+    return "Game Detected: " + game + "\n";
 }
 
 // Fakes what is running: each check gets the next entry, and nullopt means Windows failed.
-std::function<ProgramNames()> fakePrograms(std::vector<ProgramNames> checks)
+// The expected output leaves out the first waiting line, which is always there.
+void expectOutput(const std::string& name, const std::vector<std::string>& games, const std::vector<ProgramNames>& checks,
+                  const std::string& expected, int expectedWarnings = 0)
 {
-    return [checks, next = std::size_t{0}]() mutable {
+    std::size_t next = 0;
+    const auto listPrograms = [&] {
         if (next == checks.size())
-            throw std::runtime_error("the game wasn't found in any of the checks");
+            throw EndOfTest();
         return checks[next++];
     };
-}
 
-void expectFound(const std::string& name, const std::vector<std::string>& games, const std::vector<ProgramNames>& checks,
-                 const std::string& expected, int expectedWarnings = 0)
-{
+    std::ostringstream out;
     std::ostringstream err;
-    std::string game;
     try
     {
-        game = waitForGame(games, fakePrograms(checks), 1ms, err);
+        watchGames(games, listPrograms, 1ms, out, err);
     }
-    catch (const std::exception& error)
+    catch (const EndOfTest&)
     {
-        check(name, false, {-1, "", err.str() + error.what()});
-        return;
     }
 
     int warnings = 0;
     const std::string text = err.str();
     for (std::size_t at = text.find("Warning: "); at != std::string::npos; at = text.find("Warning: ", at + 1))
         ++warnings;
-    check(name, game == expected && warnings == expectedWarnings, {0, game, text});
+    check(name, out.str() == waiting + expected && warnings == expectedWarnings, {stillRunning, out.str(), text});
 }
 
-void testChoosing()
+void testFinding()
 {
-    using Names = std::vector<std::string>;
-    expectFound("S5: the game highest in the list wins", {"a.exe", "b.exe"}, {Names{"b.exe", "a.exe"}}, "a.exe");
-    expectFound("S6: upper and lower case don't matter, and Windows' version is shown", {"game.exe"}, {Names{"GAME.exe"}}, "GAME.exe");
-    expectFound("S6: only the whole name matches", {"game.exe"}, {Names{"mygame.exe", "game.exe.exe", "game"}, Names{"game.exe"}},
-                "game.exe");
-    expectFound("E2: several copies are reported once", {"a.exe"}, {Names{"a.exe", "a.exe"}}, "a.exe");
-    expectFound("E3: it keeps waiting until a check finds a game", {"a.exe"}, {Names{}, Names{"other.exe"}, Names{"a.exe"}}, "a.exe");
-    expectFound("E4: an empty name is skipped", {"a.exe"}, {Names{"", "a.exe"}}, "a.exe");
-    expectFound("E5: Windows failing is reported once, and it keeps trying", {"a.exe"},
-                {std::nullopt, std::nullopt, Names{}, std::nullopt, Names{"a.exe"}}, "a.exe", 1);
+    expectOutput("F3 S5: the game highest in the list wins", {"a.exe", "b.exe"}, {Names{"b.exe", "a.exe"}}, detected("a.exe"));
+    expectOutput("F3 S6: upper and lower case don't matter, and Windows' version is shown", {"game.exe"}, {Names{"GAME.exe"}},
+                 detected("GAME.exe"));
+    expectOutput("F3 S6: only the whole name matches", {"game.exe"}, {Names{"mygame.exe", "game.exe.exe", "game"}}, "");
+    expectOutput("F3 E2: several copies are reported once", {"a.exe"}, {Names{"a.exe", "a.exe"}}, detected("a.exe"));
+    expectOutput("F3 E3: it keeps waiting until a check finds a game", {"a.exe"}, {Names{}, Names{"other.exe"}, Names{"a.exe"}},
+                 detected("a.exe"));
+    expectOutput("F3 E4: an empty name is skipped", {"a.exe"}, {Names{"", "a.exe"}}, detected("a.exe"));
+    expectOutput("F3 E5: Windows failing is reported once, and it keeps trying", {"a.exe"},
+                 {std::nullopt, std::nullopt, Names{}, std::nullopt, Names{"a.exe"}}, detected("a.exe"), 1);
 }
 
-// Remembers what had been written at the last flush. Text that isn't flushed could stay
-// invisible to the user during the wait.
+void testClosing()
+{
+    const std::vector<std::string> games{"high.exe", "low.exe"};
+    const Names none;
+    const Names high{"high.exe"};
+    const Names low{"low.exe"};
+    const Names both{"low.exe", "high.exe"};
+
+    expectOutput("F4 S1: a running game is reported only once", games, {high, high, high}, detected("high.exe"));
+    expectOutput("F4 S2: it reports that the game closed and waits again", games, {high, none, none}, detected("high.exe") + closed);
+    expectOutput("F4 S3, S4: a restart and another game are new sessions", games, {high, none, high, none, low, none},
+                 detected("high.exe") + closed + detected("high.exe") + closed + detected("low.exe") + closed);
+    expectOutput("F4 S5: it switches to a game higher in the list", games, {low, both, both, high},
+                 detected("low.exe") + detected("high.exe"));
+    expectOutput("F4 S6: it ignores a game lower in the list", games, {high, both, high}, detected("high.exe"));
+    expectOutput("F4 E1: the game has closed only when its last copy closes", games,
+                 {Names{"HIGH.exe", "high.exe"}, high, none}, detected("HIGH.exe") + closed);
+    expectOutput("F4 E2: a lower game left open is tracked after the higher one closes", games, {both, low},
+                 detected("high.exe") + closed + detected("low.exe"));
+    expectOutput("F4 E3: a close and a higher game in one check is a new session", games, {low, high},
+                 detected("low.exe") + closed + detected("high.exe"));
+    expectOutput("F4 E4: a restart between two checks can't be seen", games, {high, high}, detected("high.exe"));
+    expectOutput("F4 E5: Windows failing doesn't count as closing", games, {high, std::nullopt, high, std::nullopt, none},
+                 detected("high.exe") + closed, 1);
+    expectOutput("F4 E5: the message appears once for waiting and tracking together", games, {std::nullopt, high, std::nullopt},
+                 detected("high.exe"), 1);
+}
+
+// Remembers what had been written at the last flush, and when. Text that isn't flushed could
+// stay invisible to the user until later.
 class FlushRecorder : public std::stringbuf
 {
 public:
     std::string flushed;
+    Clock::time_point time;
 
 protected:
     int sync() override
     {
-        flushed = str();
+        if (flushed != str())
+        {
+            flushed = str();
+            time = Clock::now();
+        }
         return 0;
     }
 };
 
-void testWaiting(const fs::path& folder)
+// Runs the whole tracker with the real list of running programs, while stand-in games start and
+// close. Each change is made just after a check, which is the longest it can take to be noticed.
+void testStandIns(const fs::path& folder)
 {
-    const fs::path file = folder / "waiting-games.txt";
-    std::ofstream(file) << "a.exe\n";
+    // The process ID makes these names unique, so nothing else on the PC can match.
+    const std::string high = std::format("stand-in-high-{}.exe", GetCurrentProcessId());
+    const std::string low = std::format("stand-in-low-{}.exe", GetCurrentProcessId());
+    const fs::path file = folder / "stand-in-games.txt";
+    std::ofstream(file) << high << "\nbad line\n" << low << '\n';
+
+    std::optional<StandIn> highGame;
+    std::optional<StandIn> lowGame;
+    struct Step
+    {
+        std::string name;
+        std::function<void()> change; // What happens just after the check before this step.
+        std::string expected;         // What the tracker then has to print.
+    };
+    const std::vector<Step> steps{
+        {"F3 S3: a game that starts is found", [&] { lowGame.emplace(folder, low); }, detected(low)},
+        {"F4 S5: it switches to a higher game that starts", [&] { highGame.emplace(folder, high); }, detected(high)},
+        {"F4 S2, E2: it notices the close and tracks the lower game", [&] { highGame.reset(); }, closed + detected(low)},
+        {"F4 S2: it notices that the last game closed", [&] { lowGame.reset(); }, closed},
+    };
 
     FlushRecorder recorder;
     std::ostream out(&recorder);
     std::ostringstream err;
-    std::string shownBeforeWaiting;
-    std::vector<Clock::time_point> checks;
+    const std::string start = std::format("Game Performance Tracker\nGames in list: 2\n{}\n{}\n", high, low) + waiting;
+    std::string shown = start;
+    std::size_t checks = 0;
+    std::vector<Clock::time_point> changed; // When each step's change was made.
+    Clock::time_point previousCheckEnded;
+
     const auto listPrograms = [&] {
-        checks.push_back(Clock::now());
-        if (checks.size() > 2)
-            throw std::runtime_error("the game wasn't found at the second check");
-        if (checks.size() == 2)
-            return ProgramNames(std::vector<std::string>{"a.exe"});
-        shownBeforeWaiting = recorder.flushed;
-        return ProgramNames(std::vector<std::string>{});
+        if (checks == 0)
+        {
+            check("F3 S1, S8: after a warning, the waiting line is shown before the first check",
+                  recorder.flushed == start && err.str() == "Warning: Line 2 skipped: \"bad line\": it doesn't end in .exe.\n",
+                  {stillRunning, recorder.flushed, err.str()});
+        }
+        else
+        {
+            const auto pause = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - previousCheckEnded);
+            check(std::format("F4 S1: pause {} between checks is 3 seconds", checks), pause >= 2900ms && pause <= 3500ms,
+                  {stillRunning, std::format("{} ms", pause.count()), ""});
+        }
+        if (checks >= 2) // The change before the previous check has been reported by now.
+        {
+            const Step& step = steps[checks - 2];
+            shown += step.expected;
+            check(step.name + ", within 4 seconds", recorder.flushed == shown && recorder.time - changed[checks - 2] < 4s,
+                  {stillRunning, recorder.flushed, err.str()});
+        }
+        if (checks > steps.size())
+            throw EndOfTest();
+
+        const ProgramNames programs = listRunningPrograms();
+        if (checks < steps.size())
+        {
+            changed.push_back(Clock::now());
+            steps[checks].change();
+        }
+        ++checks;
+        previousCheckEnded = Clock::now();
+        return programs;
     };
 
-    std::string problem;
+    bool allStepsRan = false;
+    int exitCode = stillRunning;
     try
     {
-        runTracker(file, out, err, listPrograms);
+        exitCode = runTracker(file, out, err, listPrograms);
     }
-    catch (const std::exception& error)
+    catch (const EndOfTest&)
     {
-        problem = error.what();
+        allStepsRan = true;
     }
-
-    check("S1: the waiting line is shown before the wait",
-          shownBeforeWaiting == "Game Performance Tracker\nGames in list: 1\na.exe\nWaiting For Game...\n",
-          {0, shownBeforeWaiting, problem});
-
-    const auto gap = checks.size() >= 2 ? std::chrono::duration_cast<std::chrono::milliseconds>(checks[1] - checks[0]) : 0ms;
-    check("Q4: it checks every 3 seconds", gap >= 2900ms && gap <= 3500ms,
-          {0, std::format("{} ms between checks", gap.count()), problem});
+    // Without this, a tracker that stopped early would skip the checks above without a FAIL.
+    check("F4 S1: the tracker keeps running through every step", allStepsRan,
+          {exitCode, recorder.str(), err.str()});
 }
 
-void testRealPrograms(const fs::path& folder)
+void testAlreadyRunning(const fs::path& folder)
 {
-    // The process ID makes these names unique, so nothing else on the PC can match.
-    const std::string first = std::format("stand-in-first-{}.exe", GetCurrentProcessId());
-    const std::string second = std::format("stand-in-second-{}.exe", GetCurrentProcessId());
-    const fs::path file = folder / "detection-games.txt";
-    std::ofstream(file) << first << "\nbad line\n" << second << '\n';
+    const std::string high = std::format("stand-in-high-{}.exe", GetCurrentProcessId());
+    const std::string low = std::format("stand-in-low-{}.exe", GetCurrentProcessId());
+    const StandIn lowGame(folder, low);
+    const StandIn highGame(folder, high);
 
-    const std::string beforeWaiting = std::format("Game Performance Tracker\nGames in list: 2\n{}\n{}\nWaiting For Game...\n", first, second);
-    const auto run = [&](const std::string& name, const std::string& expected, Clock::time_point& finished) {
-        std::ostringstream out;
-        std::ostringstream err;
-        int exitCode = -1; // Never a real exit code, so the test fails if the tracker doesn't finish.
-        try
-        {
-            exitCode = runTracker(file, out, err, realProgramsWithLimit());
-        }
-        catch (const std::exception& error)
-        {
-            err << error.what();
-        }
-        finished = Clock::now();
-        const bool ok = exitCode == 0 && out.str() == beforeWaiting + "Game Detected: " + expected + "\n"
-            && err.str() == "Warning: Line 2 skipped: \"bad line\": it doesn't end in .exe.\n";
-        check(name, ok, {exitCode, out.str(), err.str()});
+    bool checked = false;
+    const auto listPrograms = [&] {
+        if (checked)
+            throw EndOfTest();
+        checked = true;
+        return listRunningPrograms();
     };
-
-    Clock::time_point finished;
+    std::ostringstream out;
+    std::ostringstream err;
+    try
     {
-        const StandIn lower(folder, second);
-        const StandIn higher(folder, first);
-        const Clock::time_point started = Clock::now();
-        run("S1, S2, S5, S8: running games are found after a warning, highest in the list first", first, finished);
-        check("S4: a game that is already running is reported within 4 seconds", finished - started < 4s, {});
+        watchGames({high, low}, listPrograms, 1ms, out, err);
     }
+    catch (const EndOfTest&)
     {
-        std::optional<StandIn> game;
-        Clock::time_point started;
-        std::string startProblem;
-        std::jthread starter([&] {
-            std::this_thread::sleep_for(500ms); // Just after the first check, so it has to wait for the next one.
-            started = Clock::now();
-            try
-            {
-                game.emplace(folder, second);
-            }
-            catch (const std::exception& error)
-            {
-                startProblem = error.what(); // An exception that leaves a thread would end the whole program.
-            }
-        });
-        run("S1, S2: a game that starts during the wait is found", second, finished);
-        starter.join();
-        check("S3: a game that starts during the wait is reported within 4 seconds",
-              startProblem.empty() && finished - started < 4s, {0, "", startProblem});
     }
+    check("F3 S4, S5: of the games already running, the highest is found at the first check", out.str() == waiting + detected(high),
+          {stillRunning, out.str(), err.str()});
 }
 
 } // namespace
 
 void runGameDetectionTests(const fs::path& folder)
 {
-    testChoosing();
-    testWaiting(folder);
-    testRealPrograms(folder);
+    testFinding();
+    testClosing();
+    testAlreadyRunning(folder);
+    testStandIns(folder);
 }

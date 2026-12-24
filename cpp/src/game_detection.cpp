@@ -20,16 +20,24 @@
 namespace
 {
 
-std::optional<std::string> findGame(const std::vector<std::string>& games, const std::vector<std::string>& programs)
+// Returns the program's name as Windows reports it, or nothing if it isn't running.
+std::optional<std::string> findProgram(const std::string& name, const std::vector<std::string>& programs)
 {
-    // The games are the outer loop, so a game higher in the list always wins.
+    for (const std::string& program : programs)
+    {
+        if (sameIgnoringCase(name, program))
+            return program;
+    }
+    return std::nullopt;
+}
+
+// Returns the running game that is highest in the list, or nothing if none is running.
+std::optional<std::string> findHighestGame(const std::vector<std::string>& games, const std::vector<std::string>& programs)
+{
     for (const std::string& game : games)
     {
-        for (const std::string& program : programs)
-        {
-            if (sameIgnoringCase(game, program))
-                return program;
-        }
+        if (const std::optional<std::string> found = findProgram(game, programs))
+            return found;
     }
     return std::nullopt;
 }
@@ -60,20 +68,36 @@ ProgramNames listRunningPrograms()
     return names;
 }
 
-std::string waitForGame(const std::vector<std::string>& games, const std::function<ProgramNames()>& listPrograms,
-                        std::chrono::milliseconds pause, std::ostream& err)
+void watchGames(const std::vector<std::string>& games, const std::function<ProgramNames()>& listPrograms,
+                std::chrono::milliseconds pause, std::ostream& out, std::ostream& err)
 {
+    // Everything is flushed so that it appears at once, even when it goes to a file.
+    out << "Waiting For Game...\n" << std::flush;
+
+    std::optional<std::string> tracked; // The game that was found, or nothing while waiting.
     bool warned = false;
     for (;;)
     {
         const ProgramNames programs = listPrograms();
         if (programs)
         {
-            if (const std::optional<std::string> game = findGame(games, *programs))
-                return *game;
+            if (tracked && !findProgram(*tracked, *programs))
+            {
+                out << "Application Closed\nWaiting For Game...\n" << std::flush;
+                tracked.reset();
+            }
+
+            // If the tracked game is still running, a different result here can only be a game higher in the list.
+            const std::optional<std::string> highest = findHighestGame(games, *programs);
+            if (highest && (!tracked || !sameIgnoringCase(*highest, *tracked)))
+            {
+                out << "Game Detected: " << *highest << '\n' << std::flush;
+                tracked = highest;
+            }
         }
         else if (!warned)
         {
+            // Not knowing what is running doesn't mean the game has closed, so tracked stays as it is.
             err << "Warning: Windows couldn't provide the list of running programs. The tracker will keep trying.\n" << std::flush;
             warned = true;
         }

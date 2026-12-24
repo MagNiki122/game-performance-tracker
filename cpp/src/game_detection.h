@@ -14,7 +14,8 @@ using ProgramNames = std::optional<std::vector<std::string>>;
 // opens a program itself, because anti-cheat software could object to that.
 ProgramNames listRunningPrograms();
 
-// Waits until one of the games is running and returns its name as Windows reports it. If several
-// are running, the one highest in the list wins. Tests can pass their own list of programs.
-std::string waitForGame(const std::vector<std::string>& games, const std::function<ProgramNames()>& listPrograms,
-                        std::chrono::milliseconds pause, std::ostream& err);
+// Checks which games are running, again and again, and reports when one is found, when it has
+// closed, and when a game higher in the list takes over. It never returns: Ctrl+C ends the program.
+// Tests pass their own list of programs, and end the loop by throwing an exception from it.
+[[noreturn]] void watchGames(const std::vector<std::string>& games, const std::function<ProgramNames()>& listPrograms,
+                             std::chrono::milliseconds pause, std::ostream& out, std::ostream& err);

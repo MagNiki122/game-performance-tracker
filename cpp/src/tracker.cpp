@@ -1,5 +1,6 @@
 #include "tracker.h"
 
+#include "game_detection.h"
 #include "game_list.h"
 
 #include <chrono>
@@ -28,9 +29,5 @@ int runTracker(const std::filesystem::path& gameListFile, std::ostream& out, std
     for (const std::string& name : list.names)
         out << name << '\n';
 
-    // Flushed so that the text appears before the wait, even when it goes to a file.
-    out << "Waiting For Game...\n" << std::flush;
-    const std::string game = waitForGame(list.names, listPrograms, std::chrono::seconds(3), err);
-    out << "Game Detected: " << game << '\n';
-    return 0;
+    watchGames(list.names, listPrograms, std::chrono::seconds(3), out, err);
 }

@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -25,6 +26,17 @@ namespace fs = std::filesystem;
 
 int passed = 0;
 int failed = 0;
+bool finished = false;
+
+// Runs whenever the program exits. If the code being tested ended the program partway through,
+// even with exit code 0, this makes the run fail.
+void failIfUnfinished()
+{
+    if (finished)
+        return;
+    std::cout << "FAIL  the program ended before the tests finished" << std::endl;
+    std::_Exit(1);
+}
 
 } // namespace
 
@@ -49,6 +61,12 @@ int main(int argumentCount, char* arguments[])
         return 0;
     }
 
+    if (std::atexit(failIfUnfinished) != 0)
+    {
+        std::cout << "FAIL  the tests couldn't start\n";
+        return 1;
+    }
+
     // The process ID keeps two test runs at the same time apart. The letters \u00E9 and \u65E5 check
     // that paths with non-English characters work (F2 E7).
     const fs::path folder = fs::temp_directory_path() / std::format(L"tracker-tests-\u00E9\u65E5-{}", GetCurrentProcessId());
@@ -67,6 +85,7 @@ int main(int argumentCount, char* arguments[])
     std::error_code ignored;
     fs::remove_all(folder, ignored);
 
+    finished = true;
     std::cout << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;
 }

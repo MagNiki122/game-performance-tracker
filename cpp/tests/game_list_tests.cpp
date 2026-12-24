@@ -2,6 +2,7 @@
 // folder, so the real cpp/games.txt is never used. IDs such as S7 are rules in
 // docs/specs/game-list.md.
 
+#include "game_detection.h"
 #include "test_helpers.h"
 #include "tracker.h"
 
@@ -10,16 +11,15 @@
 #include <windows.h>
 #include <sddl.h>
 
-#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -28,28 +28,21 @@ namespace
 
 const std::string title = "Game Performance Tracker\n";
 
-// Runs the tracker as if only runningGame is running, so it finds that game at once instead of waiting.
-Result run(const fs::path& file, const std::string& runningGame)
+// Runs the tracker until it has loaded the list and checks for games for the first time.
+Result run(const fs::path& file)
 {
-    bool checked = false;
-    const auto listPrograms = [&] {
-        // Without this limit, a list that loads wrongly would make the test wait forever.
-        if (checked)
-            throw std::runtime_error("the tracker didn't find " + runningGame + ", so the list didn't load correctly");
-        checked = true;
-        return ProgramNames(std::vector<std::string>{runningGame});
-    };
+    const auto listPrograms = []() -> ProgramNames { throw EndOfTest(); };
     std::ostringstream out;
     std::ostringstream err;
+    int exitCode = stillRunning;
     try
     {
-        const int exitCode = runTracker(file, out, err, listPrograms);
-        return {exitCode, out.str(), err.str()};
+        exitCode = runTracker(file, out, err, listPrograms);
     }
-    catch (const std::exception& error)
+    catch (const EndOfTest&)
     {
-        return {-1, out.str(), err.str() + error.what()}; // -1 is never a real exit code, so the test fails.
     }
+    return {exitCode, out.str(), err.str()};
 }
 
 void write(const fs::path& file, std::string_view contents)
@@ -81,11 +74,9 @@ void expectLoaded(const std::string& name, const fs::path& file, std::string_vie
                   const std::string& names, const std::string& warnings = "")
 {
     write(file, contents);
-    const std::string firstName = names.substr(0, names.find('\n'));
-    const Result result = run(file, firstName);
-    const std::string expected = title + std::format("Games in list: {}\n", count) + names
-        + "Waiting For Game...\nGame Detected: " + firstName + "\n";
-    check(name, result.exitCode == 0 && result.out == expected && result.err == warnings, result);
+    const Result result = run(file);
+    const std::string expected = title + std::format("Games in list: {}\n", count) + names + "Waiting For Game...\n";
+    check(name, result.exitCode == stillRunning && result.out == expected && result.err == warnings, result);
 }
 
 // Expects a stop: exit code 1, only the title as output, and an error with the reason and path.
@@ -93,7 +84,7 @@ void expectStop(const std::string& name, const fs::path& file, const std::string
 {
     const std::u8string utf8Path = file.u8string(); // The program writes paths as UTF-8.
     const std::string path(utf8Path.begin(), utf8Path.end());
-    const Result result = run(file, "a.exe");
+    const Result result = run(file);
     const bool ok = result.exitCode == 1 && result.out == title && result.err.starts_with(warnings + "Error: ")
         && result.err.find(reason) != std::string::npos && result.err.find(path) != std::string::npos;
     check(name, ok, result);

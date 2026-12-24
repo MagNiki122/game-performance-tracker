@@ -68,7 +68,7 @@ Each build worked if its output has a line naming the program it made, such as `
 
 The build also copies the game list, `cpp/games.txt`, next to the program. If the list is missing or can't be copied, the build fails with an error naming the file.
 
-After changing the code, run the build command again. If the tracker is still running, for example waiting for a game, close it first. Otherwise the build can't replace the file and fails with `LNK1168` or `LNK1104`.
+After changing the code, run the build command again. If the tracker is still running, stop it with Ctrl+C first. Otherwise the build can't replace the file and fails with `LNK1168` or `LNK1104`.
 
 ## 6. Run
 
@@ -88,15 +88,26 @@ marvel.exe
 Waiting For Game...
 ```
 
-It checks every 3 seconds. A game that is already running counts too. When it finds one, it says which and closes:
+It checks every 3 seconds. A game that is already running counts too. When it finds one, it says which and keeps running:
 
 ```
 Game Detected: marvel-Win64-Shipping.exe
 ```
 
-To stop waiting, press Ctrl+C.
+When you close the game, it says so and waits for the next one:
 
-Run it from a terminal. If you double-click it, its window closes too quickly to read what it found.
+```
+Application Closed
+Waiting For Game...
+```
+
+If a game higher in your list starts while a lower one is tracked, the tracker switches to it and prints only a new `Game Detected:` line. It ignores games lower in the list.
+
+If a game closes and starts again before the next check, the tracker can't see that, so it prints nothing.
+
+To stop the tracker, press Ctrl+C. It doesn't stop by itself, unless it can't use the game list.
+
+Run it from a terminal. If you double-click it and it can't use the game list, its window closes too quickly to read the error.
 
 The tracker doesn't need administrator rights. If it warns that Windows couldn't provide the list of running programs, it keeps trying by itself. If no game is found for a long time after that, restart it.
 
@@ -112,7 +123,7 @@ Each build updates only its own copy: building Debug doesn't change the list Rel
 
 Rules for the file:
 
-- Order matters. If several listed games are running at a check, the one highest in the list is chosen. Put the real game above its launcher. If the launcher starts first, it may still be chosen, so leave it out if you can.
+- Order matters. If several listed games are running at a check, the one highest in the list is chosen. Put the real game above its launcher, so the tracker switches to the game when it starts. If the launcher stays open after the game closes, the tracker goes back to the launcher. Leave launchers out of the list if you don't want that.
 - Put one name on each line, exactly as Task Manager's **Details** tab shows it, such as `marvel.exe`.
 - Lines that start with `#` are notes and are ignored, even with spaces or tabs before the `#`. A `#` later in a line doesn't start a note.
 - Blank lines, spaces and tabs around a name, and repeated names are fine. Names that differ only in upper and lower case count as repeats, and the first is kept.
@@ -148,7 +159,7 @@ Release:
 .\cpp\build\Release\tracker-tests.exe
 ```
 
-It lists each test as `PASS` or `FAIL`, then the totals. `$LASTEXITCODE` is 0 only if every test passed. The tests take about 10 seconds. They use temporary files, never `cpp/games.txt`, and start harmless stand-in programs instead of real games.
+It lists each test as `PASS` or `FAIL`, then the totals. `$LASTEXITCODE` is 0 only if every test passed. The tests take about 20 seconds. They use temporary files, never `cpp/games.txt`, and start harmless stand-in programs instead of real games.
 
 ## Start again from a clean build
 
